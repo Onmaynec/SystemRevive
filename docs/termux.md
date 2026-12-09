@@ -1,6 +1,6 @@
 # Termux alpha quick start
 
-This is source-only alpha software. Hardware compatibility has not been verified. Install Termux from a supported distribution.
+This is source-only alpha software. Alpha.1 local build and seven unit tests passed on a real ARM64 Termux device. Alpha.2 and remote connections still require acceptance. Install Termux from a supported distribution.
 
 ```sh
 pkg update
@@ -21,6 +21,19 @@ Edit devices.toml with your authorized targets. SSH requires a preconfigured key
 ./target/release/systemrevive diagnose phone
 ```
 
-The reports contain basic remote evidence (including device model, OS version, and storage output); do not share blindly. No reports are uploaded or persisted by the tool. No repairs, USB OTG, fastboot, automatic discovery, or TUI yet. Both commands report probe availability, not overall system health.
+The reports contain basic remote evidence (including device model, OS version, and storage output); do not share blindly. No reports are uploaded. Optional --output creates a new local JSON report (never overwrites). No repairs, USB OTG, fastboot, network discovery, or TUI yet. Both commands report probe availability, not overall system health.
 
-Exit codes: 0 all requested probes succeeded; 1 invalid config or target; 2 at least one unavailable probe (also clap usage errors); 130 cancelled. --json produces compact JSON for runtime reports, not clap usage errors or cancellation. Default output is pretty JSON for this alpha. Doctor checks both tools; missing either is reported even if only one transport is needed.
+Exit codes: 0 all requested probes succeeded; 1 invalid config or target; 2 at least one unavailable probe (also clap usage errors); 130 cancelled. --json produces compact JSON for runtime reports, not clap usage errors or cancellation. Default output is human-readable with terminal controls escaped. Doctor checks both tools; missing either is reported even if only one transport is needed.
+
+## Alpha.2 commands
+
+```sh
+systemrevive discover-adb
+systemrevive profile validate
+systemrevive profile add-adb test-phone SERIAL
+systemrevive profile add-ssh test-pc linux 192.168.1.10 operator
+systemrevive profile remove test-phone
+systemrevive diagnose test-pc --timeout 30 --output report.json
+```
+
+Use the actual binary path or install it first. Profile edits rewrite TOML (comments are not preserved); existing IDs are rejected and edits cooperate via a sibling .lock file. If a crash leaves a lock, verify no writer is running before manually removing it. ADB inventory lists known targets only; it neither pairs nor scans. Errors are classified heuristically from English tool output; unknown errors retain a generic code. Timeout applies per subprocess, not the full diagnostic session. Reports may contain sensitive system information. Keep them in private storage.

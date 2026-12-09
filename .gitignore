@@ -1,3 +1,5 @@
 /target/
 devices.toml
 *.local.toml
+*.toml.lock
+*.toml.lock.tmp

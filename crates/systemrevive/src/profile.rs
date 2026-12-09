@@ -1,7 +1,7 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::Path};
 
-#[derive(Debug, Deserialize, Clone, Copy)]
+#[derive(Debug, Deserialize, Serialize, Clone, Copy)]
 #[serde(rename_all = "lowercase")]
 pub enum Platform {
     Android,
@@ -9,7 +9,7 @@ pub enum Platform {
     Windows,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(tag = "transport", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Device {
     Ssh {
@@ -26,13 +26,14 @@ fn default_port() -> u16 {
     22
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Profiles {
+    #[serde(default)]
     pub devices: BTreeMap<String, Device>,
 }
 
-fn token(s: &str, extra: &str) -> bool {
+pub(crate) fn token(s: &str, extra: &str) -> bool {
     !s.is_empty()
         && s.len() <= 255
         && s.as_bytes()[0].is_ascii_alphanumeric()
@@ -100,5 +101,45 @@ mod tests {
     fn rejects_invalid_adb_and_unknown_fields() {
         assert!(Profiles::parse("[devices.phone]\ntransport='adb'\nserial='-a'").is_err());
         assert!(Profiles::parse("[devices.phone]\ntransport='adb'\nserial='abc'\npassword='secret'").is_err());
+    }
+}
+
+impl Profiles {
+    // Mutations cooperate through a sibling lock. A crashed process may leave
+    // a lock behind; remove it manually only after verifying no writer is alive.
+    pub fn edit(path: &Path, change: impl FnOnce(&mut Self) -> Result<(), String>) -> Result<(), String> {
+        use std::{fs::{self, OpenOptions}, io::Write};
+        let mut lock_name = path.as_os_str().to_os_string();
+        lock_name.push(".lock");
+        let lock = std::path::PathBuf::from(lock_name);
+        let _handle = OpenOptions::new().write(true).create_new(true).open(&lock)
+            .map_err(|_| "cannot acquire profile lock".to_string())?;
+        struct Cleanup(std::path::PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); }
+        }
+        let _guard = Cleanup(lock.clone());
+        let mut current = match fs::symlink_metadata(path) {
+            Ok(m) if m.file_type().is_file() => Self::load(path)?,
+            Ok(_) => return Err("profile must be a regular file".into()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Self { devices: BTreeMap::new() },
+            Err(_) => return Err("cannot inspect profile".into()),
+        };
+        change(&mut current)?;
+        let raw = toml::to_string_pretty(&current).map_err(|_| "cannot serialize profile")?;
+        Self::parse(&raw)?;
+        let mut name = lock.as_os_str().to_os_string();
+        name.push(".tmp");
+        let temp = std::path::PathBuf::from(name);
+        let mut opts = OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        { use std::os::unix::fs::OpenOptionsExt; opts.mode(0o600); }
+        let mut f = opts.open(&temp).map_err(|_| "cannot create temporary profile")?;
+        let _temp_guard = Cleanup(temp.clone());
+        f.write_all(raw.as_bytes()).and_then(|_| f.sync_all()).map_err(|_| "cannot write profile")?;
+        drop(f);
+        fs::rename(&temp, path).map_err(|_| "cannot replace profile")?;
+        Ok(())
     }
 }

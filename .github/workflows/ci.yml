@@ -20,3 +20,7 @@ jobs:
         run: |
           ./target/release/systemrevive --help
           ./target/release/systemrevive --config examples/devices.toml devices --json
+          ./target/release/systemrevive --config smoke.toml profile add-adb test abc
+          ./target/release/systemrevive --config smoke.toml profile validate
+          ./target/release/systemrevive --config smoke.toml profile remove test
+          ./target/release/systemrevive --config smoke.toml devices --json

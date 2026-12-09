@@ -2,10 +2,10 @@ mod diagnostics;
 mod profile;
 mod runner;
 
-use clap::{Parser, Subcommand};
-use profile::{Device, Profiles};
+use clap::{Parser, Subcommand, ValueEnum};
+use profile::{Device, Platform, Profiles};
 use serde_json::{json, Value};
-use std::{path::PathBuf, process::ExitCode};
+use std::{path::{Path, PathBuf}, process::ExitCode, io::Write};
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -14,27 +14,84 @@ struct Cli {
     config: PathBuf,
     #[arg(long, global = true)]
     json: bool,
+    /// Timeout per subprocess, in seconds.
+    #[arg(long, global = true, default_value_t = 15, value_parser = clap::value_parser!(u64).range(1..=120))]
+    timeout: u64,
     #[command(subcommand)]
     command: Action,
 }
 
+#[derive(Clone, Copy, ValueEnum)]
+enum SshPlatform { Linux, Windows }
+
+#[derive(Subcommand)]
+enum ProfileAction {
+    Validate,
+    AddSsh { id: String, #[arg(value_enum)] platform: SshPlatform, host: String, user: String, #[arg(long, default_value_t = 22)] port: u16 },
+    AddAdb { id: String, serial: String },
+    Remove { id: String },
+}
+
 #[derive(Subcommand)]
 enum Action {
-    /// Check local dependencies without connecting to a device.
+    /// Check local dependencies without connecting.
     Doctor,
-    /// List configured device IDs (does not connect).
+    /// List configured device IDs.
     Devices,
+    /// List devices already known to local ADB (no network scan).
+    DiscoverAdb,
+    /// Manage local configuration.
+    Profile { #[command(subcommand)] action: ProfileAction },
     /// Check an explicitly selected, already authorized target.
     Check { id: String },
-    /// Collect basic read-only diagnostic evidence.
-    Diagnose { id: String },
+    /// Collect read-only evidence and optionally save a new JSON report.
+    Diagnose { id: String, #[arg(long)] output: Option<PathBuf> },
+}
+
+fn add(p: &mut Profiles, id: &str, device: Device) -> Result<(), String> {
+    if p.devices.contains_key(id) { return Err("device ID already exists".into()); }
+    p.devices.insert(id.into(), device);
+    Ok(())
+}
+
+fn save_report(path: &Path, value: &Value) -> Result<(), String> {
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    { use std::os::unix::fs::OpenOptionsExt; opts.mode(0o600); }
+    let mut f = opts.open(path).map_err(|_| "cannot create report (existing files are never overwritten)")?;
+    let bytes = serde_json::to_vec_pretty(value).map_err(|_| "cannot serialize report")?;
+    f.write_all(&bytes).and_then(|_| f.write_all(b"\n")).and_then(|_| f.sync_all())
+        .map_err(|_| "report write failed; file may be incomplete".into())
 }
 
 async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
-    if matches!(&cli.command, Action::Doctor) {
-        let probes = diagnostics::doctor().await;
-        let ok = probes.iter().all(|p| p.status == "ok");
-        return Ok((json!({"schema_version":1,"probes":probes}), ok));
+    match &cli.command {
+        Action::Doctor => {
+            let probes = diagnostics::doctor(cli.timeout).await;
+            let ok = probes.iter().all(|p| p.status == "ok");
+            return Ok((json!({"schema_version":1,"probes":probes}), ok));
+        }
+        Action::DiscoverAdb => {
+            return match diagnostics::discover(cli.timeout).await {
+                Ok(devices) => Ok((json!({"schema_version":1,"adb_devices":devices}), true)),
+                Err(e) => Ok((json!({"schema_version":1,"error":e.message,"error_code":e.code}), false)),
+            };
+        }
+        Action::Profile { action } => {
+            let path = &cli.config;
+            match action {
+                ProfileAction::Validate => { Profiles::load(path)?; }
+                ProfileAction::AddSsh { id, platform, host, user, port } => {
+                    let platform = match platform { SshPlatform::Linux => Platform::Linux, SshPlatform::Windows => Platform::Windows };
+                    Profiles::edit(path, |p| add(p, id, Device::Ssh { platform, host: host.clone(), user: user.clone(), port: *port }))?;
+                }
+                ProfileAction::AddAdb { id, serial } => Profiles::edit(path, |p| add(p, id, Device::Adb { serial: serial.clone() }))?,
+                ProfileAction::Remove { id } => Profiles::edit(path, |p| p.devices.remove(id).map(|_| ()).ok_or_else(|| "unknown device ID".into()))?,
+            }
+            return Ok((json!({"schema_version":1,"message":"profile operation completed"}), true));
+        }
+        _ => {}
     }
     let profiles = Profiles::load(&cli.config)?;
     match &cli.command {
@@ -45,14 +102,46 @@ async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
             }).collect();
             Ok((json!({"schema_version":1,"devices":devices}), true))
         }
-        Action::Check { id } | Action::Diagnose { id } => {
+        Action::Check { id } | Action::Diagnose { id, .. } => {
             let d = profiles.devices.get(id).ok_or("unknown device ID")?;
-            let probes = diagnostics::inspect(d, matches!(&cli.command, Action::Diagnose { .. })).await;
+            let probes = diagnostics::inspect(d, matches!(&cli.command, Action::Diagnose { .. }), cli.timeout).await;
             let ok = probes.iter().all(|p| p.status == "ok");
-            Ok((json!({"schema_version":1,"device":id,"probes":probes}), ok))
+            let report = json!({"schema_version":1,"device":id,"probes":probes});
+            if let Action::Diagnose { output: Some(path), .. } = &cli.command {
+                save_report(path, &report)?;
+            }
+            Ok((report, ok))
         }
-        Action::Doctor => unreachable!(),
+        _ => unreachable!(),
     }
+}
+
+fn clean(s: &str) -> String {
+    // Escape terminal controls, including bidi marks. Preserve readable ASCII only.
+    s.chars().flat_map(|c| if c.is_ascii_graphic() || c == ' ' { c.to_string().chars().collect::<Vec<_>>() } else { c.escape_default().collect() }).collect()
+}
+
+fn render(v: &Value) {
+    println!("SystemRevive {}", env!("CARGO_PKG_VERSION"));
+    if let Some(d) = v["device"].as_str() { println!("Target: {}", clean(d)); }
+    if let Some(p) = v["probes"].as_array() {
+        for probe in p {
+            println!("[{}] {}", probe["status"].as_str().unwrap_or("unknown").to_uppercase(), probe["id"].as_str().unwrap_or("?"));
+            if let Some(e) = probe["evidence"].as_str() { println!("  {}", clean(e)); }
+            if let Some(e) = probe["error"].as_str() { println!("  {}: {}", probe["error_code"].as_str().unwrap_or("SR-ERROR"), clean(e)); }
+        }
+        println!("{} / {} probes available (not a system health verdict)", p.iter().filter(|x| x["status"] == "ok").count(), p.len());
+    }
+    for key in ["devices", "adb_devices"] {
+        if let Some(list) = v[key].as_array() {
+            if list.is_empty() { println!("No devices."); }
+            for d in list {
+                println!("{}  {}", clean(d["id"].as_str().or_else(|| d["serial"].as_str()).unwrap_or("?")), clean(d["transport"].as_str().or_else(|| d["state"].as_str()).unwrap_or("?")));
+            }
+        }
+    }
+    if let Some(e) = v["error"].as_str() { println!("{}: {}", v["error_code"].as_str().unwrap_or("SR-ERROR"), clean(e)); }
+    if let Some(m) = v["message"].as_str() { println!("{}", clean(m)); }
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -67,21 +156,22 @@ async fn main() -> ExitCode {
     };
     match result {
         Ok((value, ok)) => {
-            if cli.json {
-                println!("{}", value);
-            } else {
-                // JSON escaping also prevents raw control codes from remote output reaching the terminal.
-                println!("{}", serde_json::to_string_pretty(&value).expect("JSON value"));
-            }
+            if cli.json { println!("{}", value); } else { render(&value); }
             ExitCode::from(if ok { 0 } else { 2 })
         }
         Err(e) => {
-            if cli.json {
-                println!("{}", json!({"schema_version":1,"error":e}));
-            } else {
-                eprintln!("SystemRevive: {e}");
-            }
+            if cli.json { println!("{}", json!({"schema_version":1,"error":e})); }
+            else { eprintln!("SystemRevive: {}", clean(&e)); }
             ExitCode::from(1)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn terminal_controls_are_escaped() {
+        assert_eq!(clean("hello\x1b[2J"), "hello\\u{1b}[2J");
     }
 }
