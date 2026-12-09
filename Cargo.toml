@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/systemrevive"]
+resolver = "2"

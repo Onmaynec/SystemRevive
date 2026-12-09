@@ -1,0 +1,16 @@
+[devices.linux]
+transport = "ssh"
+platform = "linux"
+host = "192.168.1.10"
+user = "operator"
+port = 22
+
+[devices.windows]
+transport = "ssh"
+platform = "windows"
+host = "192.168.1.20"
+user = "operator"
+
+[devices.phone]
+transport = "adb"
+serial = "192.168.1.30:37123"

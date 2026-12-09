@@ -4,7 +4,7 @@
 
 An open-source system diagnostics and recovery platform designed for Android / Termux as a portable technical workstation.
 
-> Status: early design. No runnable release yet. Features listed below are planned, not implemented.
+> Status: v0.1.0-alpha.1 development prototype. Source code is available; builds and real-device tests must be verified before release. Features in the planned section are not all implemented.
 
 ## Vision
 
@@ -38,3 +38,7 @@ Only operate on systems you own or have explicit permission to administer. Diagn
 
 Proposed: MIT. Final license selection is pending.
 
+
+## Alpha quick start
+
+See [Termux setup](docs/termux.md) and [changelog](CHANGELOG.md). Current commands: doctor, devices, check, diagnose. The alpha gathers read-only evidence; it does not repair devices or determine overall health.
