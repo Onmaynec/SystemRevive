@@ -1,0 +1,40 @@
+# SystemRevive
+
+**Diagnose. Repair. Revive.**
+
+An open-source system diagnostics and recovery platform designed for Android / Termux as a portable technical workstation.
+
+> Status: early design. No runnable release yet. Features listed below are planned, not implemented.
+
+## Vision
+
+Use an Android phone to diagnose and maintain authorized Windows, Linux and Android devices over existing, authenticated connections. SystemRevive aims to turn collected evidence into understandable findings and reviewable recovery plans, rather than merely wrap shell commands.
+
+## Planned capabilities
+
+- Device inventory and connection management (SSH and ADB).
+- Read-only diagnostics, structured evidence and explainable findings.
+- Explicitly approved recovery plans, verification and supported rollback.
+- Resumable file rescue and integrity verification.
+- Local-first reports, session history and a mobile-friendly terminal interface.
+- Extensible platform adapters and diagnostic rules.
+
+## Proposed first milestone
+
+**v0.1.0 — Foundation:** a Rust CLI with local device profiles, transport capability checks, authenticated SSH and wireless ADB, initial read-only diagnostics, JSON output and automated tests.
+
+No root is assumed on the controlling phone. Target privileges depend on the operation. ADB authorization and SSH access must already be available or configured by the device owner. Offline or unbootable computers require a separate recovery environment; USB OTG and fastboot are hardware-dependent and not guaranteed.
+
+## Design documents
+
+- [Architecture and scope](docs/architecture.md)
+- [Development roadmap](docs/roadmap.md)
+
+## Safety
+
+Only operate on systems you own or have explicit permission to administer. Diagnostics are read-only by default. Repairs must be previewed and explicitly approved. The project will not bypass device authentication or bootloader locks.
+
+## License
+
+Proposed: MIT. Final license selection is pending.
+
