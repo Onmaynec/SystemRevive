@@ -127,6 +127,7 @@ impl Profiles {
         };
         change(&mut current)?;
         let raw = toml::to_string_pretty(&current).map_err(|_| "cannot serialize profile")?;
+        if raw.len() > 262144 { return Err("profile exceeds size limit".into()); }
         Self::parse(&raw)?;
         let mut name = lock.as_os_str().to_os_string();
         name.push(".tmp");

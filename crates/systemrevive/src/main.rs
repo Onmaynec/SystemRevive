@@ -1,3 +1,4 @@
+mod android;
 mod diagnostics;
 mod profile;
 mod runner;
@@ -46,6 +47,10 @@ enum Action {
     Check { id: String },
     /// Collect read-only evidence and optionally save a new JSON report.
     Diagnose { id: String, #[arg(long)] output: Option<PathBuf> },
+    /// List third-party packages on an authorized Android target (sensitive).
+    AndroidPackages { id: String, #[arg(long)] output: Option<PathBuf> },
+    /// Read the last 100 crash-buffer log entries (may contain sensitive data).
+    AndroidLogs { id: String, #[arg(long)] output: Option<PathBuf> },
 }
 
 fn add(p: &mut Profiles, id: &str, device: Device) -> Result<(), String> {
@@ -106,10 +111,28 @@ async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
             let d = profiles.devices.get(id).ok_or("unknown device ID")?;
             let probes = diagnostics::inspect(d, matches!(&cli.command, Action::Diagnose { .. }), cli.timeout).await;
             let ok = probes.iter().all(|p| p.status == "ok");
-            let report = json!({"schema_version":1,"device":id,"probes":probes});
+            let findings = android::findings(&probes);
+            let report = json!({"schema_version":1,"device":id,"probes":probes,"findings":findings});
             if let Action::Diagnose { output: Some(path), .. } = &cli.command {
                 save_report(path, &report)?;
             }
+            Ok((report, ok))
+        }
+        Action::AndroidPackages { id, output } | Action::AndroidLogs { id, output } => {
+            let d = profiles.devices.get(id).ok_or("unknown device ID")?;
+            let Device::Adb { serial } = d else { return Err("Android command requires an ADB profile".into()); };
+            let mut probes = diagnostics::inspect(d, false, cli.timeout).await;
+            if probes.iter().all(|p| p.status == "ok") {
+                let more = if matches!(&cli.command, Action::AndroidPackages { .. }) {
+                    android::inventory(serial, cli.timeout).await
+                } else {
+                    android::crash_logs(serial, cli.timeout).await
+                };
+                probes.extend(more);
+            }
+            let ok = probes.iter().all(|p| p.status == "ok");
+            let report = json!({"schema_version":1,"device":id,"sensitive":true,"probes":probes});
+            if let Some(path) = output { save_report(path, &report)?; }
             Ok((report, ok))
         }
         _ => unreachable!(),
@@ -118,7 +141,11 @@ async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
 
 fn clean(s: &str) -> String {
     // Escape terminal controls, including bidi marks. Preserve readable ASCII only.
-    s.chars().flat_map(|c| if c.is_ascii_graphic() || c == ' ' { c.to_string().chars().collect::<Vec<_>>() } else { c.escape_default().collect() }).collect()
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if c.is_ascii_graphic() || c == ' ' { out.push(c); } else { out.extend(c.escape_default()); }
+    }
+    out
 }
 
 fn render(v: &Value) {
@@ -132,6 +159,14 @@ fn render(v: &Value) {
         }
         println!("{} / {} probes available (not a system health verdict)", p.iter().filter(|x| x["status"] == "ok").count(), p.len());
     }
+    if let Some(findings) = v["findings"].as_array() {
+        println!("{} heuristic finding(s); not a complete health assessment", findings.len());
+        for f in findings {
+            println!("[{}] {}: {} ({}, {})", f["severity"].as_str().unwrap_or("?"), f["id"].as_str().unwrap_or("?"), clean(f["summary"].as_str().unwrap_or("?")), f["observed"], f["unit"].as_str().unwrap_or("?"));
+            println!("  {}", clean(f["recommendation"].as_str().unwrap_or("?")));
+        }
+    }
+    if v["sensitive"] == true { println!("Sensitive evidence: do not share without review."); }
     for key in ["devices", "adb_devices"] {
         if let Some(list) = v[key].as_array() {
             if list.is_empty() { println!("No devices."); }

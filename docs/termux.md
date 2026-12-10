@@ -1,6 +1,6 @@
 # Termux alpha quick start
 
-This is source-only alpha software. Alpha.1 local build and seven unit tests passed on a real ARM64 Termux device. Alpha.2 and remote connections still require acceptance. Install Termux from a supported distribution.
+This is source-only alpha software. Alpha.1 local build and seven unit tests passed on a real ARM64 Termux device. Alpha.2 Linux CI passed. Alpha.3 and remote connections still require acceptance. Install Termux from a supported distribution.
 
 ```sh
 pkg update
@@ -37,3 +37,15 @@ systemrevive diagnose test-pc --timeout 30 --output report.json
 ```
 
 Use the actual binary path or install it first. Profile edits rewrite TOML (comments are not preserved); existing IDs are rejected and edits cooperate via a sibling .lock file. If a crash leaves a lock, verify no writer is running before manually removing it. ADB inventory lists known targets only; it neither pairs nor scans. Errors are classified heuristically from English tool output; unknown errors retain a generic code. Timeout applies per subprocess, not the full diagnostic session. Reports may contain sensitive system information. Keep them in private storage.
+
+## Alpha.3 Android rescue
+
+Use an authorized ADB device and the exact serial shown by discover-adb. These commands never pair, change settings, clear logs, uninstall apps or repair devices.
+
+```sh
+systemrevive diagnose phone
+systemrevive android-packages phone --json
+systemrevive android-logs phone --output crash.json
+```
+
+The first command adds battery, memory and verified-boot evidence, plus advisory findings for low battery, reported temperature and /data usage when parsed successfully. Missing/malformed evidence is not proof of health. The package command lists third-party packages (not permissions or app data); crash logs are limited to the last 100 crash-buffer entries and 64 KiB per subprocess stream. Empty logs can be reported unavailable in this alpha. Package and log collection is explicit opt-in and reports can contain personal information or secrets; review before sharing. Findings are additive in schema v1, warning findings alone do not change the probe-availability exit code. Windows probes use fixed encoded PowerShell scripts; real Windows SSH shell variants remain untested.

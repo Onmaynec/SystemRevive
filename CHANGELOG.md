@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0-alpha.3 — Android Rescue Foundation (unreleased)
+
+- Add read-only Android battery, memory and verified boot state probes.
+- Add deterministic low-battery, elevated-temperature and high-storage-utilization findings; thresholds are advisory, not a complete health verdict.
+- Add explicit third-party package inventory and bounded crash-buffer log collection; both may contain sensitive information.
+- Harden Windows PowerShell invocation with UTF-16LE encoded fixed scripts; fail on PowerShell errors.
+- Prevent profile edits from exceeding the load size limit and simplify terminal escaping.
+- Add parser, findings and mocked ADB integration coverage.
+- Alpha.2 Linux CI passed. Alpha.3 and actual remote devices require validation.
+
 ## 0.1.0-alpha.2 — Transport & Diagnostics Hardening (unreleased)
 
 - Add typed subprocess errors, best-effort SSH/ADB error classification and per-process timeout (1–120 seconds).
