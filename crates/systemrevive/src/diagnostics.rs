@@ -11,8 +11,8 @@ pub struct Probe {
 }
 
 // Windows OpenSSH may use cmd.exe or PowerShell as its default shell.
-fn powershell(script: &str) -> String {
-    let script = format!("$ErrorActionPreference='Stop'; {script}");
+pub(crate) fn powershell(script: &str) -> String {
+    let script = format!("$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); {script}");
     let bytes: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut encoded = String::new();
@@ -31,7 +31,7 @@ fn powershell(script: &str) -> String {
     format!("powershell.exe -NoProfile -NonInteractive -EncodedCommand {encoded}")
 }
 
-fn ssh_args(host: &str, user: &str, port: u16, remote: &str) -> Vec<String> {
+pub(crate) fn ssh_args(host: &str, user: &str, port: u16, remote: &str) -> Vec<String> {
     let mut a: Vec<String> = [
         "-F", "/dev/null", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
         "-o", "ConnectTimeout=8", "-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no",
@@ -90,10 +90,12 @@ pub async fn inspect(device: &Device, full: bool, seconds: u64) -> Vec<Probe> {
             let identity = probe("ssh.platform", "ssh", ssh_args(host, user, *port, &command), Some(expected), seconds).await;
             let ready = identity.status == "ok";
             let mut results = vec![identity];
-            if full && ready {
+            if full && ready && matches!(platform, Platform::Windows) {
+                results.extend(crate::windows::health(host, user, *port, seconds).await);
+            } else if full && ready {
                 let commands: &[(&str, &str)] = match platform {
                     Platform::Linux => &[("linux.kernel", "uname -r"), ("linux.storage", "df -Pk /"), ("linux.uptime", "cat /proc/uptime"), ("linux.memory", "cat /proc/meminfo"), ("linux.load", "cat /proc/loadavg")],
-                    Platform::Windows => &[("windows.version", "[System.Environment]::OSVersion.Version.ToString()"), ("windows.disk", "Get-PSDrive -Name C | Select-Object Used,Free | ConvertTo-Json -Compress"), ("windows.memory", "Get-CimInstance Win32_OperatingSystem | Select-Object TotalVisibleMemorySize,FreePhysicalMemory | ConvertTo-Json -Compress")],
+                    Platform::Windows => &[],
                     Platform::Android => &[],
                 };
                 for &(id, cmd) in commands {

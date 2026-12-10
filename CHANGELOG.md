@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.5 — Windows Rescue Foundation (unreleased)
+
+- Add Windows-specific structured OS, memory, system volume, selected services and servicing reboot marker collectors.
+- Add bounded opt-in System event summaries (last 24 hours, up to 50 critical/error records, no messages).
+- Add advisory-only Windows recovery plans and evidence-based utilization/reboot warnings.
+- Validate Windows JSON responses, use UTF-8 PowerShell output, retain strict SSH host verification.
+- Add parser and findings tests. Alpha.4 Linux CI passed; alpha.5 CI and real devices remain pending.
+
 ## 0.1.0-alpha.4 — Android Application & Recovery Toolkit (unreleased)
 
 - Repair alpha.3 compiler error (corrupted diagnostics test module, CI E0762).

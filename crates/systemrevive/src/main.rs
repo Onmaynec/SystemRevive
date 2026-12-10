@@ -3,6 +3,7 @@ mod apps;
 mod diagnostics;
 mod profile;
 mod runner;
+mod windows;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use profile::{Device, Platform, Profiles};
@@ -58,6 +59,10 @@ enum Action {
     AndroidAppPlan { id: String, package: String, #[arg(long)] output: Option<PathBuf> },
     /// Check basic Android transport capabilities without exposing package names.
     AndroidCapabilities { id: String },
+    /// Read a bounded summary of critical/error Windows System events (sensitive).
+    WindowsEvents { id: String, #[arg(long)] output: Option<PathBuf> },
+    /// Generate a read-only Windows recovery advisory from fresh evidence.
+    WindowsPlan { id: String, #[arg(long)] output: Option<PathBuf> },
 }
 
 fn add(p: &mut Profiles, id: &str, device: Device) -> Result<(), String> {
@@ -118,7 +123,8 @@ async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
             let d = profiles.devices.get(id).ok_or("unknown device ID")?;
             let probes = diagnostics::inspect(d, matches!(&cli.command, Action::Diagnose { .. }), cli.timeout).await;
             let ok = probes.iter().all(|p| p.status == "ok");
-            let findings = android::findings(&probes);
+            let mut findings = json!(android::findings(&probes)).as_array().cloned().unwrap_or_default();
+            if let Some(items) = json!(windows::findings(&probes)).as_array() { findings.extend(items.iter().cloned()); }
             let report = json!({"schema_version":1,"device":id,"probes":probes,"findings":findings});
             if let Action::Diagnose { output: Some(path), .. } = &cli.command {
                 save_report(path, &report)?;
@@ -177,6 +183,20 @@ async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
             }
             let ok = probes.iter().all(|p| p.status == "ok");
             Ok((json!({"schema_version":1,"device":id,"probes":probes,"capabilities":caps}), ok))
+        }
+        Action::WindowsEvents { id, output } | Action::WindowsPlan { id, output } => {
+            let d = profiles.devices.get(id).ok_or("unknown device ID")?;
+            let Device::Ssh { platform: Platform::Windows, host, user, port } = d else { return Err("Windows command requires a Windows SSH profile".into()); };
+            let planning = matches!(&cli.command, Action::WindowsPlan { .. });
+            let mut probes = diagnostics::inspect(d, planning, cli.timeout).await;
+            if !planning && probes.iter().all(|p| p.status == "ok") {
+                probes.push(windows::events(host, user, *port, cli.timeout).await);
+            }
+            let ok = probes.iter().all(|p| p.status == "ok");
+            let plan = if planning { windows::plan(&probes) } else { Value::Null };
+            let report = json!({"schema_version":1,"device":id,"sensitive":true,"probes":probes,"plan":plan,"findings":windows::findings(&probes)});
+            if let Some(path) = output { save_report(path, &report)?; }
+            Ok((report, ok))
         }
         _ => unreachable!(),
     }

@@ -59,3 +59,15 @@ systemrevive android-app-plan phone com.example.app
 ```
 
 Use an actual installed package name. App inspection shows selected version metadata and declared requested permissions, not effective grants; unsupported dumpsys layouts may omit fields. The app plan checks exact third-party inventory membership and provides advice only; it never runs force-stop or clears data. Capability checks do not imply root/write access. No manual device tests were performed for alpha.2–alpha.4 yet.
+
+## Alpha.5 Windows rescue
+
+Use an authorized Windows SSH profile, a reachable OpenSSH server, an independently verified host key and configured key authentication. Windows PowerShell 5.1 with CIM cmdlets is expected. No administrator elevation is requested by the application. Access-denied or malformed results are unavailable, not healthy.
+
+```sh
+systemrevive diagnose windows --json
+systemrevive windows-events windows --output events.json
+systemrevive windows-plan windows
+```
+
+The default diagnostic collects OS/build, physical memory, the actual system volume, selected service states and two servicing reboot registry markers. Stopped services are not automatically failures (some are demand-start). The explicit event command returns up to 50 critical/error System events from the preceding 24 hours, without event messages; this is not a total count or full history. Reports can contain sensitive details. Plans are advice only: no repair, reboot, deletion, DISM, SFC, or service restart is executed. Windows evidence contracts changed from alpha.4 raw strings to validated JSON strings; schema v1 remains experimental. Actual Windows SSH compatibility is pending.
