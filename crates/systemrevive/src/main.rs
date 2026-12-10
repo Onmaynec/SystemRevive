@@ -1,4 +1,5 @@
 mod android;
+mod apps;
 mod diagnostics;
 mod profile;
 mod runner;
@@ -51,6 +52,12 @@ enum Action {
     AndroidPackages { id: String, #[arg(long)] output: Option<PathBuf> },
     /// Read the last 100 crash-buffer log entries (may contain sensitive data).
     AndroidLogs { id: String, #[arg(long)] output: Option<PathBuf> },
+    /// Inspect one Android package, including requested permissions.
+    AndroidApp { id: String, package: String, #[arg(long)] output: Option<PathBuf> },
+    /// Generate a read-only advisory recovery plan for a third-party app.
+    AndroidAppPlan { id: String, package: String, #[arg(long)] output: Option<PathBuf> },
+    /// Check basic Android transport capabilities without exposing package names.
+    AndroidCapabilities { id: String },
 }
 
 fn add(p: &mut Profiles, id: &str, device: Device) -> Result<(), String> {
@@ -135,6 +142,42 @@ async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
             if let Some(path) = output { save_report(path, &report)?; }
             Ok((report, ok))
         }
+        Action::AndroidApp { id, package, output } | Action::AndroidAppPlan { id, package, output } => {
+            if !apps::valid_package(package) { return Err("invalid Android package name".into()); }
+            let d = profiles.devices.get(id).ok_or("unknown device ID")?;
+            let Device::Adb { serial } = d else { return Err("Android command requires an ADB profile".into()); };
+            let mut probes = diagnostics::inspect(d, false, cli.timeout).await;
+            let mut details = Value::Null;
+            let mut plan = Value::Null;
+            if probes.iter().all(|p| p.status == "ok") {
+                if matches!(&cli.command, Action::AndroidApp { .. }) {
+                    let (more, data) = apps::inspect(serial, package, cli.timeout).await;
+                    probes.extend(more);
+                    details = json!(data);
+                } else {
+                    let (more, data) = apps::plan(serial, package, cli.timeout).await;
+                    probes.extend(more);
+                    plan = json!(data);
+                }
+            }
+            let ok = probes.iter().all(|p| p.status == "ok");
+            let report = json!({"schema_version":1,"device":id,"sensitive":true,"probes":probes,"app":details,"plan":plan});
+            if let Some(path) = output { save_report(path, &report)?; }
+            Ok((report, ok))
+        }
+        Action::AndroidCapabilities { id } => {
+            let d = profiles.devices.get(id).ok_or("unknown device ID")?;
+            let Device::Adb { serial } = d else { return Err("Android command requires an ADB profile".into()); };
+            let mut probes = diagnostics::inspect(d, false, cli.timeout).await;
+            let mut caps = Value::Null;
+            if probes.iter().all(|p| p.status == "ok") {
+                let (more, data) = apps::capabilities(serial, cli.timeout).await;
+                probes.extend(more);
+                caps = json!(data);
+            }
+            let ok = probes.iter().all(|p| p.status == "ok");
+            Ok((json!({"schema_version":1,"device":id,"probes":probes,"capabilities":caps}), ok))
+        }
         _ => unreachable!(),
     }
 }
@@ -164,6 +207,11 @@ fn render(v: &Value) {
         for f in findings {
             println!("[{}] {}: {} ({}, {})", f["severity"].as_str().unwrap_or("?"), f["id"].as_str().unwrap_or("?"), clean(f["summary"].as_str().unwrap_or("?")), f["observed"], f["unit"].as_str().unwrap_or("?"));
             println!("  {}", clean(f["recommendation"].as_str().unwrap_or("?")));
+        }
+    }
+    for key in ["app", "plan", "capabilities"] {
+        if !v[key].is_null() {
+            println!("{}: {}", key, clean(&v[key].to_string()));
         }
     }
     if v["sensitive"] == true { println!("Sensitive evidence: do not share without review."); }

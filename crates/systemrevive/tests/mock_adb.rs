@@ -17,6 +17,8 @@ case "$*" in
   "shell dumpsys battery") printf 'level: 10\nscale: 100\ntemperature: 460\n' ;;
   "shell df -k /data") echo '/dev/a 100 95 5 95% /data' ;;
   "shell pm list packages -3") echo package:example.app ;;
+  "shell dumpsys package example.app") printf 'Package [example.app] (123):\n  versionCode=42\n  requested permissions:\n    android.permission.INTERNET\n' ;;
+  "shell echo systemrevive-ready") echo systemrevive-ready ;;
   "logcat -b crash -d -t 100") echo 'mock crash log' ;;
   shell\ *) echo mock ;;
   *) exit 11 ;;
@@ -40,4 +42,17 @@ esac
             assert_eq!(v["sensitive"], true);
         }
     }
+    for (command, key) in [("android-app", "app"), ("android-app-plan", "plan")] {
+        let out = Command::new(env!("CARGO_BIN_EXE_systemrevive"))
+            .env("PATH", &path).arg("--config").arg(&config).args(["--json", command, "phone", "example.app"]).output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stdout));
+        let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert!(!v[key].is_null());
+        if command == "android-app-plan" { assert_eq!(v[key]["executable"], false); }
+    }
+    let out = Command::new(env!("CARGO_BIN_EXE_systemrevive"))
+        .env("PATH", &path).arg("--config").arg(&config).args(["--json", "android-capabilities", "phone"]).output().unwrap();
+    assert!(out.status.success());
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["capabilities"]["package_inventory"], true);
 }

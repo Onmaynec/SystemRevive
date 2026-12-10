@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-alpha.4 — Android Application & Recovery Toolkit (unreleased)
+
+- Repair alpha.3 compiler error (corrupted diagnostics test module, CI E0762).
+- Add explicit per-package inspection with version metadata and requested permission declarations; runtime grants are not inferred.
+- Add advisory-only recovery plans for verified third-party packages, no device mutations.
+- Add read-only capability checks, with package names omitted from capability output.
+- Strict package name validation, bounded subprocess output, and minimal selected metadata.
+- Extend unit and mocked ADB integration coverage. Real-device validation remains pending.
+
 ## 0.1.0-alpha.3 — Android Rescue Foundation (unreleased)
 
 - Add read-only Android battery, memory and verified boot state probes.

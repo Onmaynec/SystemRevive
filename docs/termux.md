@@ -49,3 +49,13 @@ systemrevive android-logs phone --output crash.json
 ```
 
 The first command adds battery, memory and verified-boot evidence, plus advisory findings for low battery, reported temperature and /data usage when parsed successfully. Missing/malformed evidence is not proof of health. The package command lists third-party packages (not permissions or app data); crash logs are limited to the last 100 crash-buffer entries and 64 KiB per subprocess stream. Empty logs can be reported unavailable in this alpha. Package and log collection is explicit opt-in and reports can contain personal information or secrets; review before sharing. Findings are additive in schema v1, warning findings alone do not change the probe-availability exit code. Windows probes use fixed encoded PowerShell scripts; real Windows SSH shell variants remain untested.
+
+## Alpha.4 application toolkit
+
+```sh
+systemrevive android-capabilities phone
+systemrevive android-app phone com.example.app --json
+systemrevive android-app-plan phone com.example.app
+```
+
+Use an actual installed package name. App inspection shows selected version metadata and declared requested permissions, not effective grants; unsupported dumpsys layouts may omit fields. The app plan checks exact third-party inventory membership and provides advice only; it never runs force-stop or clears data. Capability checks do not imply root/write access. No manual device tests were performed for alpha.2–alpha.4 yet.
