@@ -1,6 +1,7 @@
 mod android;
 mod apps;
 mod diagnostics;
+mod linux;
 mod profile;
 mod runner;
 mod windows;
@@ -63,6 +64,12 @@ enum Action {
     WindowsEvents { id: String, #[arg(long)] output: Option<PathBuf> },
     /// Generate a read-only Windows recovery advisory from fresh evidence.
     WindowsPlan { id: String, #[arg(long)] output: Option<PathBuf> },
+    /// Read bounded Linux system journal metadata (sensitive).
+    LinuxEvents { id: String, #[arg(long)] output: Option<PathBuf> },
+    /// Detect installed Linux package management tools without modifying packages.
+    LinuxPackages { id: String, #[arg(long)] output: Option<PathBuf> },
+    /// Generate a read-only Linux recovery advisory from fresh evidence.
+    LinuxPlan { id: String, #[arg(long)] output: Option<PathBuf> },
 }
 
 fn add(p: &mut Profiles, id: &str, device: Device) -> Result<(), String> {
@@ -125,6 +132,7 @@ async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
             let ok = probes.iter().all(|p| p.status == "ok");
             let mut findings = json!(android::findings(&probes)).as_array().cloned().unwrap_or_default();
             if let Some(items) = json!(windows::findings(&probes)).as_array() { findings.extend(items.iter().cloned()); }
+            if let Some(items) = json!(linux::findings(&probes)).as_array() { findings.extend(items.iter().cloned()); }
             let report = json!({"schema_version":1,"device":id,"probes":probes,"findings":findings});
             if let Action::Diagnose { output: Some(path), .. } = &cli.command {
                 save_report(path, &report)?;
@@ -195,6 +203,23 @@ async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
             let ok = probes.iter().all(|p| p.status == "ok");
             let plan = if planning { windows::plan(&probes) } else { Value::Null };
             let report = json!({"schema_version":1,"device":id,"sensitive":true,"probes":probes,"plan":plan,"findings":windows::findings(&probes)});
+            if let Some(path) = output { save_report(path, &report)?; }
+            Ok((report, ok))
+        }
+        Action::LinuxEvents { id, output } | Action::LinuxPackages { id, output } | Action::LinuxPlan { id, output } => {
+            let d = profiles.devices.get(id).ok_or("unknown device ID")?;
+            let Device::Ssh { platform: Platform::Linux, host, user, port } = d else { return Err("Linux command requires a Linux SSH profile".into()); };
+            let planning = matches!(&cli.command, Action::LinuxPlan { .. });
+            let mut probes = diagnostics::inspect(d, planning, cli.timeout).await;
+            if !planning && probes.iter().all(|p| p.status == "ok") {
+                let p = if matches!(&cli.command, Action::LinuxEvents { .. }) {
+                    linux::logs(host, user, *port, cli.timeout).await
+                } else { linux::packages(host, user, *port, cli.timeout).await };
+                probes.push(p);
+            }
+            let ok = probes.iter().all(|p| p.status == "ok");
+            let plan = if planning { linux::plan(&probes) } else { Value::Null };
+            let report = json!({"schema_version":1,"device":id,"sensitive":true,"probes":probes,"plan":plan,"findings":linux::findings(&probes)});
             if let Some(path) = output { save_report(path, &report)?; }
             Ok((report, ok))
         }

@@ -71,3 +71,16 @@ systemrevive windows-plan windows
 ```
 
 The default diagnostic collects OS/build, physical memory, the actual system volume, selected service states and two servicing reboot registry markers. Stopped services are not automatically failures (some are demand-start). The explicit event command returns up to 50 critical/error System events from the preceding 24 hours, without event messages; this is not a total count or full history. Reports can contain sensitive details. Plans are advice only: no repair, reboot, deletion, DISM, SFC, or service restart is executed. Windows evidence contracts changed from alpha.4 raw strings to validated JSON strings; schema v1 remains experimental. Actual Windows SSH compatibility is pending.
+
+## Alpha.6 Linux rescue
+
+Use an authorized Linux SSH profile with verified host key and configured key authentication.
+
+```sh
+systemrevive diagnose linux --json
+systemrevive linux-events linux --output linux-events.json
+systemrevive linux-packages linux
+systemrevive linux-plan linux
+```
+
+Default diagnosis uses standard Linux /proc files, df and /etc/os-release; no root escalation. Missing or unsupported data is unavailable. Network evidence is only interface count including loopback, not connectivity or route analysis. Failed systemd units are collected only when PID 1 is systemd. Event metadata is limited to 50 journal entries of priorities 0–3 within 24 hours visible to the authenticated account; permissions and journalctl versions vary, and no entries does not prove absence of errors. No event messages are included. Package detection lists installed management tools, not package database integrity. Advisory plans perform no changes. Thresholds: root blocks/inodes >=90%, memory utilization based on MemAvailable >=95%, any failed systemd unit. Real devices remain untested.

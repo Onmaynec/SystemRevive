@@ -93,15 +93,7 @@ pub async fn inspect(device: &Device, full: bool, seconds: u64) -> Vec<Probe> {
             if full && ready && matches!(platform, Platform::Windows) {
                 results.extend(crate::windows::health(host, user, *port, seconds).await);
             } else if full && ready {
-                let commands: &[(&str, &str)] = match platform {
-                    Platform::Linux => &[("linux.kernel", "uname -r"), ("linux.storage", "df -Pk /"), ("linux.uptime", "cat /proc/uptime"), ("linux.memory", "cat /proc/meminfo"), ("linux.load", "cat /proc/loadavg")],
-                    Platform::Windows => &[],
-                    Platform::Android => &[],
-                };
-                for &(id, cmd) in commands {
-                    let command = if matches!(platform, Platform::Windows) { powershell(cmd) } else { cmd.into() };
-                    results.push(probe(id, "ssh", ssh_args(host, user, *port, &command), None, seconds).await);
-                }
+                results.extend(crate::linux::health(host, user, *port, seconds).await);
             }
             results
         }

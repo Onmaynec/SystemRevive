@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.6 — Linux Rescue Foundation (unreleased)
+
+- Add dedicated Linux collectors for OS, kernel, uptime, memory, load, root filesystem blocks and inodes, interface count and init system.
+- Collect failed systemd units only when systemd is PID 1; distinguish a valid empty result from command failure.
+- Add bounded opt-in journal metadata, package-tool detection and advisory-only recovery plans.
+- Add Linux warning rules and parser validation, including overflow-safe memory ratios.
+- Add unit tests; alpha.5 CI passed. Manual target testing remains deferred.
+
 ## 0.1.0-alpha.5 — Windows Rescue Foundation (unreleased)
 
 - Add Windows-specific structured OS, memory, system volume, selected services and servicing reboot marker collectors.
