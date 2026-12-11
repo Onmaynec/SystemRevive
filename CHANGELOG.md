@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.7 — Unified Diagnostic Engine (unreleased)
+
+- Consolidate ten platform rules in a typed, versioned catalog with shared evidence evaluation and warning representation.
+- Distinguish triggered, not triggered, unknown, not applicable and not requested rules; track expected, available, missing and conditional probes.
+- Add rules and cross-platform advisory plan commands. Preserve legacy platform plan commands.
+- Diagnostic exit code 2 now includes incomplete rule evidence, even if subprocesses exited successfully. Warnings alone do not fail the command.
+- Add unit coverage for missing, duplicate and conditional evidence. Alpha.6 CI passed; real devices remain pending.
+
 ## 0.1.0-alpha.6 — Linux Rescue Foundation (unreleased)
 
 - Add dedicated Linux collectors for OS, kernel, uptime, memory, load, root filesystem blocks and inodes, interface count and init system.

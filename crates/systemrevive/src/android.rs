@@ -1,6 +1,5 @@
 //! Read-only Android probes and conservative, deterministic findings.
 use crate::diagnostics::{adb_args, probe, Probe};
-use serde::Serialize;
 
 pub async fn health(serial: &str, seconds: u64) -> Vec<Probe> {
     let mut results = Vec::new();
@@ -14,17 +13,6 @@ pub async fn health(serial: &str, seconds: u64) -> Vec<Probe> {
     results
 }
 
-#[derive(Debug, Serialize)]
-pub struct Finding {
-    pub id: &'static str,
-    pub severity: &'static str,
-    pub probe: &'static str,
-    pub summary: &'static str,
-    pub observed: i64,
-    pub unit: &'static str,
-    pub recommendation: &'static str,
-}
-
 fn field(raw: &str, name: &str) -> Option<i64> {
     let mut matches = raw.lines().filter_map(|line| {
         let (key, val) = line.trim().split_once(':')?;
@@ -35,7 +23,7 @@ fn field(raw: &str, name: &str) -> Option<i64> {
     Some(v)
 }
 
-fn battery(raw: &str) -> Option<(i64, Option<i64>)> {
+pub(crate) fn battery(raw: &str) -> Option<(i64, Option<i64>)> {
     let level = field(raw, "level")?;
     let scale = field(raw, "scale")?;
     if scale <= 0 || scale > 10000 || level < 0 || level > scale { return None; }
@@ -43,7 +31,7 @@ fn battery(raw: &str) -> Option<(i64, Option<i64>)> {
     Some((level * 100 / scale, temp))
 }
 
-fn storage_percent(raw: &str) -> Option<i64> {
+pub(crate) fn storage_percent(raw: &str) -> Option<i64> {
     // Android toybox df -k: filesystem blocks used available use% mounted_on.
     let mut matches = raw.lines().filter_map(|line| {
         let parts: Vec<_> = line.split_whitespace().collect();
@@ -55,30 +43,9 @@ fn storage_percent(raw: &str) -> Option<i64> {
     if matches.next().is_some() { None } else { Some(value) }
 }
 
-pub fn findings(probes: &[Probe]) -> Vec<Finding> {
-    let mut out = Vec::new();
-    for p in probes.iter().filter(|p| p.status == "ok") {
-        let Some(raw) = p.evidence.as_deref() else { continue; };
-        match p.id {
-            "android.battery" => {
-                if let Some((level, temperature)) = battery(raw) {
-                    if level <= 15 {
-                        out.push(Finding { id: "SR-AND-BAT-LOW", severity: "warning", probe: p.id, summary: "Low battery level", observed: level, unit: "percent", recommendation: "Charge the target before maintenance." });
-                    }
-                    if let Some(t) = temperature.filter(|t| *t >= 450) {
-                        out.push(Finding { id: "SR-AND-BAT-HOT", severity: "warning", probe: p.id, summary: "Elevated reported battery temperature", observed: t, unit: "tenths_celsius", recommendation: "Allow the device to cool; verify the reading and vendor guidance." });
-                    }
-                }
-            }
-            "android.storage" => {
-                if let Some(v) = storage_percent(raw).filter(|v| *v >= 90) {
-                    out.push(Finding { id: "SR-AND-STORAGE-HIGH", severity: "warning", probe: p.id, summary: "High data partition utilization", observed: v, unit: "percent", recommendation: "Review storage and back up important files before removing anything." });
-                }
-            }
-            _ => {}
-        }
-    }
-    out
+#[cfg(test)]
+fn findings(probes: &[Probe]) -> Vec<crate::engine::Finding> {
+    crate::engine::evaluate(crate::engine::Target::Android, true, probes).findings
 }
 
 pub async fn inventory(serial: &str, seconds: u64) -> Vec<Probe> {

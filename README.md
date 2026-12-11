@@ -4,7 +4,7 @@
 
 An open-source system diagnostics and recovery platform designed for Android / Termux as a portable technical workstation.
 
-> Status: v0.1.0-alpha.6 development prototype. Source code is available; builds and real-device tests must be verified before release. Features in the planned section are not all implemented.
+> Status: v0.1.0-alpha.7 development prototype. Source code is available; builds and real-device tests must be verified before release. Features in the planned section are not all implemented.
 
 ## Vision
 
@@ -41,4 +41,4 @@ Proposed: MIT. Final license selection is pending.
 
 ## Alpha quick start
 
-See [Termux setup](docs/termux.md) and [changelog](CHANGELOG.md). Current commands: doctor, devices, check, diagnose, discover-adb, profile, android-packages, android-logs, android-app, android-app-plan, android-capabilities, windows-events, windows-plan, linux-events, linux-packages and linux-plan. The alpha gathers read-only evidence; it does not repair devices or determine overall health.
+See [Termux setup](docs/termux.md) and [changelog](CHANGELOG.md). Current commands: doctor, devices, check, diagnose, discover-adb, profile, android-packages, android-logs, android-app, android-app-plan, android-capabilities, windows-events, windows-plan, linux-events, linux-packages, linux-plan, rules and plan. The alpha gathers read-only evidence; it does not repair devices or determine overall health.

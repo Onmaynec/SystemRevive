@@ -1,7 +1,6 @@
 //! Linux read-only collection and conservative diagnostic rules.
 use crate::diagnostics::{probe, ssh_args, Probe};
 use crate::runner;
-use serde::Serialize;
 use serde_json::{json, Value};
 
 const BASE: &[(&str, &str)] = &[
@@ -16,12 +15,12 @@ const BASE: &[(&str, &str)] = &[
     ("linux.init", "cat /proc/1/comm"),
 ];
 
-fn percent(total:u64,free:u64)->Option<u64>{
+pub(crate) fn percent(total:u64,free:u64)->Option<u64>{
     if total==0 || free>total {return None;}
     Some(((u128::from(total-free)*100)/u128::from(total)) as u64)
 }
 
-fn mem_field(raw:&str,key:&str)->Option<u64>{
+pub(crate) fn mem_field(raw:&str,key:&str)->Option<u64>{
     let mut rows=raw.lines().filter_map(|l|{
         let (name,rest)=l.split_once(':')?;
         if name!=key{return None;}
@@ -33,7 +32,7 @@ fn mem_field(raw:&str,key:&str)->Option<u64>{
     Some(n)
 }
 
-fn df_percent(raw:&str)->Option<u64>{
+pub(crate) fn df_percent(raw:&str)->Option<u64>{
     let mut rows=raw.lines().filter_map(|l|{
         let cols:Vec<_>=l.split_whitespace().collect();
         if cols.len()!=6 || cols[5]!="/"{return None;}
@@ -155,32 +154,13 @@ pub async fn packages(host:&str,user:&str,port:u16,seconds:u64)->Probe{
     p
 }
 
-#[derive(Serialize)]
-pub struct Finding{
-    id:&'static str,severity:&'static str,probe:&'static str,summary:&'static str,
-    observed:u64,unit:&'static str,recommendation:&'static str,
-}
-
-pub fn findings(probes:&[Probe])->Vec<Finding>{
-    let mut out=Vec::new();
-    for p in probes.iter().filter(|p|p.status=="ok"){
-        let Some(raw)=p.evidence.as_deref() else{continue;};
-        let (id,summary,value,threshold,unit,advice)=match p.id{
-            "linux.storage"=>("SR-LINUX-DISK-HIGH","High root filesystem utilization",df_percent(raw),90,"percent","Back up important data and review filesystem usage."),
-            "linux.inodes"=>("SR-LINUX-INODES-HIGH","High root filesystem inode utilization",df_percent(raw),90,"percent","Review inode usage before removing any files."),
-            "linux.memory"=>("SR-LINUX-MEM-HIGH","Low available memory",mem_field(raw,"MemTotal").zip(mem_field(raw,"MemAvailable")).and_then(|(t,f)|percent(t,f)),95,"percent","Review resource usage over time; one sample is not proof of failure."),
-            "linux.failed_units"=>("SR-LINUX-UNIT-FAILED","systemd reports failed units",serde_json::from_str::<Value>(raw).ok().and_then(|v|v["count"].as_u64()),1,"units","Review each failed unit and its logs before restarting anything."),
-            _=>continue,
-        };
-        if let Some(n)=value.filter(|n|*n>=threshold){
-            out.push(Finding{id,severity:"warning",probe:p.id,summary,observed:n,unit,recommendation:advice});
-        }
-    }
-    out
+#[cfg(test)]
+fn findings(probes: &[Probe]) -> Vec<crate::engine::Finding> {
+    crate::engine::evaluate(crate::engine::Target::Linux, true, probes).findings
 }
 
 pub fn plan(probes:&[Probe])->Value{
-    let items=findings(probes);
+    let items=crate::engine::evaluate(crate::engine::Target::Linux, true, probes).findings;
     json!({"mode":"advisory-only","executable":false,"steps":items.iter().map(|f|f.recommendation).collect::<Vec<_>>(),"unavailable_probes":probes.iter().filter(|p|p.status!="ok").map(|p|p.id).collect::<Vec<_>>(),"note":"No repair commands executed. Empty findings do not establish system health."})
 }
 

@@ -1,6 +1,7 @@
 mod android;
 mod apps;
 mod diagnostics;
+mod engine;
 mod linux;
 mod profile;
 mod runner;
@@ -70,6 +71,10 @@ enum Action {
     LinuxPackages { id: String, #[arg(long)] output: Option<PathBuf> },
     /// Generate a read-only Linux recovery advisory from fresh evidence.
     LinuxPlan { id: String, #[arg(long)] output: Option<PathBuf> },
+    /// List the built-in diagnostic rules without connecting to a device.
+    Rules,
+    /// Generate a cross-platform advisory from fresh diagnostic evidence.
+    Plan { id: String, #[arg(long)] output: Option<PathBuf> },
 }
 
 fn add(p: &mut Profiles, id: &str, device: Device) -> Result<(), String> {
@@ -91,6 +96,7 @@ fn save_report(path: &Path, value: &Value) -> Result<(), String> {
 
 async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
     match &cli.command {
+        Action::Rules => return Ok((json!({"schema_version":1,"rule_set_version":1,"rules":engine::RULES}),true)),
         Action::Doctor => {
             let probes = diagnostics::doctor(cli.timeout).await;
             let ok = probes.iter().all(|p| p.status == "ok");
@@ -126,15 +132,15 @@ async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
             }).collect();
             Ok((json!({"schema_version":1,"devices":devices}), true))
         }
-        Action::Check { id } | Action::Diagnose { id, .. } => {
+        Action::Check { id } | Action::Diagnose { id, .. } | Action::Plan { id, .. } => {
             let d = profiles.devices.get(id).ok_or("unknown device ID")?;
-            let probes = diagnostics::inspect(d, matches!(&cli.command, Action::Diagnose { .. }), cli.timeout).await;
-            let ok = probes.iter().all(|p| p.status == "ok");
-            let mut findings = json!(android::findings(&probes)).as_array().cloned().unwrap_or_default();
-            if let Some(items) = json!(windows::findings(&probes)).as_array() { findings.extend(items.iter().cloned()); }
-            if let Some(items) = json!(linux::findings(&probes)).as_array() { findings.extend(items.iter().cloned()); }
-            let report = json!({"schema_version":1,"device":id,"probes":probes,"findings":findings});
-            if let Action::Diagnose { output: Some(path), .. } = &cli.command {
+            let full = !matches!(&cli.command, Action::Check { .. });
+            let probes = diagnostics::inspect(d, full, cli.timeout).await;
+            let assessment = engine::evaluate(engine::Target::of(d), full, &probes);
+            let ok = assessment.complete();
+            let plan = if matches!(&cli.command, Action::Plan { .. }) { assessment.plan() } else { Value::Null };
+            let report = json!({"schema_version":1,"rule_set_version":1,"device":id,"probes":probes,"findings":assessment.findings,"assessment":assessment,"plan":plan});
+            if let Action::Diagnose { output: Some(path), .. } | Action::Plan { output: Some(path), .. } = &cli.command {
                 save_report(path, &report)?;
             }
             Ok((report, ok))
@@ -200,9 +206,10 @@ async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
             if !planning && probes.iter().all(|p| p.status == "ok") {
                 probes.push(windows::events(host, user, *port, cli.timeout).await);
             }
-            let ok = probes.iter().all(|p| p.status == "ok");
+            let assessment = engine::evaluate(engine::Target::of(d), planning, &probes);
+            let ok = if planning { assessment.complete() } else { probes.iter().all(|p|p.status=="ok") };
             let plan = if planning { windows::plan(&probes) } else { Value::Null };
-            let report = json!({"schema_version":1,"device":id,"sensitive":true,"probes":probes,"plan":plan,"findings":windows::findings(&probes)});
+            let report = json!({"schema_version":1,"rule_set_version":1,"device":id,"sensitive":true,"probes":probes,"plan":plan,"findings":assessment.findings,"assessment":assessment});
             if let Some(path) = output { save_report(path, &report)?; }
             Ok((report, ok))
         }
@@ -217,9 +224,10 @@ async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
                 } else { linux::packages(host, user, *port, cli.timeout).await };
                 probes.push(p);
             }
-            let ok = probes.iter().all(|p| p.status == "ok");
+            let assessment = engine::evaluate(engine::Target::of(d), planning, &probes);
+            let ok = if planning { assessment.complete() } else { probes.iter().all(|p|p.status=="ok") };
             let plan = if planning { linux::plan(&probes) } else { Value::Null };
-            let report = json!({"schema_version":1,"device":id,"sensitive":true,"probes":probes,"plan":plan,"findings":linux::findings(&probes)});
+            let report = json!({"schema_version":1,"rule_set_version":1,"device":id,"sensitive":true,"probes":probes,"plan":plan,"findings":assessment.findings,"assessment":assessment});
             if let Some(path) = output { save_report(path, &report)?; }
             Ok((report, ok))
         }
@@ -253,6 +261,22 @@ fn render(v: &Value) {
             println!("[{}] {}: {} ({}, {})", f["severity"].as_str().unwrap_or("?"), f["id"].as_str().unwrap_or("?"), clean(f["summary"].as_str().unwrap_or("?")), f["observed"], f["unit"].as_str().unwrap_or("?"));
             println!("  {}", clean(f["recommendation"].as_str().unwrap_or("?")));
         }
+    }
+    if let Some(a) = v["assessment"].as_object() {
+        println!("Assessment: {}", clean(a.get("verdict").and_then(Value::as_str).unwrap_or("?")));
+        let coverage = &a["coverage"];
+        println!("Coverage: {} / {} expected probes available", coverage["available"], coverage["expected"]);
+        for key in ["unavailable", "not_run", "conditional_unknown"] {
+            if let Some(items)=coverage[key].as_array() {
+                if !items.is_empty(){println!("  {}: {}",key,clean(&coverage[key].to_string()));}
+            }
+        }
+        if let Some(items)=a["rules"].as_array() {
+            for r in items { println!("  {}: {}",clean(r["id"].as_str().unwrap_or("?")),clean(r["state"].as_str().unwrap_or("?"))); }
+        }
+    }
+    if let Some(rules)=v["rules"].as_array() {
+        for r in rules { println!("{}: {} {} {} ({})",clean(r["id"].as_str().unwrap_or("?")),clean(r["comparison"].as_str().unwrap_or("?")),r["threshold"],clean(r["unit"].as_str().unwrap_or("?")),clean(r["summary"].as_str().unwrap_or("?"))); }
     }
     for key in ["app", "plan", "capabilities"] {
         if !v[key].is_null() {

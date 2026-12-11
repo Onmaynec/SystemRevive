@@ -1,6 +1,5 @@
 //! Windows read-only collectors and evidence-based advisory plans.
 use crate::diagnostics::{powershell, ssh_args, probe, Probe};
-use serde::Serialize;
 use serde_json::Value;
 
 const OS: &str = "$o=Get-CimInstance Win32_OperatingSystem; [pscustomobject]@{version=[string]$o.Version;build=[string]$o.BuildNumber;total_kib=[uint64]$o.TotalVisibleMemorySize;free_kib=[uint64]$o.FreePhysicalMemory}|ConvertTo-Json -Compress";
@@ -9,12 +8,12 @@ const SERVICES: &str = "$names=@('wuauserv','BITS','EventLog','Winmgmt','CryptSv
 const EVENTS: &str = "$q=@{LogName='System';Level=1,2;StartTime=(Get-Date).AddHours(-24)}; try {$items=@(Get-WinEvent -FilterHashtable $q -MaxEvents 50 -ErrorAction Stop | ForEach-Object {[pscustomobject]@{id=$_.Id;level=$_.Level;provider=$_.ProviderName;utc=$_.TimeCreated.ToUniversalTime().ToString('o')}})} catch {if($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*'){$items=@()}else{throw}}; ConvertTo-Json -InputObject $items -Compress";
 const REBOOT: &str = "[pscustomobject]@{cbs=(Test-Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing\\RebootPending');update=(Test-Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\RebootRequired')}|ConvertTo-Json -Compress";
 
-fn ratio(total: u64, free: u64) -> Option<u64> {
+pub(crate) fn ratio(total: u64, free: u64) -> Option<u64> {
     if total == 0 || free > total { return None; }
     Some(((u128::from(total-free)*100)/u128::from(total)) as u64)
 }
 
-fn valid(id: &str, v: &Value) -> bool {
+pub(crate) fn valid(id: &str, v: &Value) -> bool {
     match id {
         "windows.os" => v["version"].as_str().is_some_and(|s| !s.is_empty()) && v["build"].as_str().is_some_and(|s| !s.is_empty()) && v["total_kib"].as_u64().zip(v["free_kib"].as_u64()).and_then(|(t,f)|ratio(t,f)).is_some(),
         "windows.disk" => v["drive"].as_str().is_some_and(|s| s.len()==2 && s.as_bytes()[0].is_ascii_alphabetic() && s.ends_with(':')) && v["total_bytes"].as_u64().zip(v["free_bytes"].as_u64()).and_then(|(t,f)|ratio(t,f)).is_some(),
@@ -50,42 +49,13 @@ pub async fn events(host:&str,user:&str,port:u16,seconds:u64)->Probe{
     collect(host,user,port,"windows.events",EVENTS,seconds).await
 }
 
-#[derive(Serialize)]
-pub struct Finding {
-    id: &'static str,
-    severity: &'static str,
-    probe: &'static str,
-    summary: &'static str,
-    observed: u64,
-    unit: &'static str,
-    recommendation: &'static str,
-}
-
-pub fn findings(probes:&[Probe])->Vec<Finding>{
-    let mut out=Vec::new();
-    for p in probes.iter().filter(|p|p.status=="ok") {
-        let Some(v)=p.evidence.as_deref().and_then(|s|serde_json::from_str::<Value>(s).ok()) else {continue;};
-        if !valid(p.id,&v){continue;}
-        match p.id {
-            "windows.disk"|"windows.os"=>{
-                let (t,f,id,summary,threshold,advice)=if p.id=="windows.disk" {
-                    ("total_bytes","free_bytes","SR-WIN-DISK-HIGH","High system volume utilization",90,"Back up important data and review storage before deleting anything.")
-                } else {
-                    ("total_kib","free_kib","SR-WIN-MEM-HIGH","High physical memory utilization",95,"Review resource usage; a single sample is not proof of a memory fault.")
-                };
-                if let Some(n)=v[t].as_u64().zip(v[f].as_u64()).and_then(|(t,f)|ratio(t,f)).filter(|n|*n>=threshold){
-                    out.push(Finding{id,severity:"warning",probe:p.id,summary,observed:n,unit:"percent",recommendation:advice});
-                }
-            }
-            "windows.reboot" if v["cbs"]==true || v["update"]==true => out.push(Finding{id:"SR-WIN-REBOOT-PENDING",severity:"warning",probe:p.id,summary:"A servicing reboot marker is present",observed:1,unit:"marker",recommendation:"Save work and arrange an approved maintenance window; do not reboot automatically."}),
-            _=>{}
-        }
-    }
-    out
+#[cfg(test)]
+fn findings(probes: &[Probe]) -> Vec<crate::engine::Finding> {
+    crate::engine::evaluate(crate::engine::Target::Windows, true, probes).findings
 }
 
 pub fn plan(probes:&[Probe])->Value{
-    let items=findings(probes);
+    let items=crate::engine::evaluate(crate::engine::Target::Windows, true, probes).findings;
     let unavailable:Vec<_>=probes.iter().filter(|p|p.status!="ok").map(|p|p.id).collect();
     serde_json::json!({"mode":"advisory-only","executable":false,"steps":items.iter().map(|f|f.recommendation).collect::<Vec<_>>(),"unavailable_probes":unavailable,"note":"Review evidence first. No repair commands are executed. Empty findings are not a health verdict."})
 }
