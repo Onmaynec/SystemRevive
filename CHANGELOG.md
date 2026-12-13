@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.10 — Interactive Terminal Workstation (unreleased)
+
+- Add Ratatui/Crossterm interactive device selection, connection checks, diagnostics and advisory plans.
+- Run read-only jobs asynchronously with cancellation and display assessment coverage, warnings and escaped JSON evidence.
+- Add local backup verification, bounded JSON/JSONL viewers and no-overwrite report export.
+- Add terminal restoration guard, small-screen fallback and rendering tests. Recovery execution, profile changes and backup creation remain CLI-only.
+- Alpha.9 CI passed. New UI and actual Termux behavior remain pending.
+
 ## 0.1.0-alpha.9 — Recovery Execution Engine (unreleased)
 
 - Add read-only preview and explicit confirmation for one allowlisted operation: force-stop a verified third-party Android app for active user 0.

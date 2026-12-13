@@ -102,3 +102,7 @@ See [Data Rescue](data-rescue.md). Use a new destination directory in the privat
 ## Alpha.9 recovery
 
 See [Recovery execution](recovery.md). Manual validation is pending. Do not execute against an important app until the preview and mock/real-device acceptance have been reviewed.
+
+## Alpha.10 interactive workstation
+
+Run `./target/release/systemrevive tui` in Termux. See [keyboard controls](workstation.md). Manual device acceptance remains deferred.

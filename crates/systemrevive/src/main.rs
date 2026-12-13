@@ -8,6 +8,7 @@ mod profile;
 mod recovery;
 mod runner;
 mod windows;
+mod workstation;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use profile::{Device, Platform, Profiles};
@@ -41,6 +42,8 @@ enum ProfileAction {
 
 #[derive(Subcommand)]
 enum Action {
+    /// Open the interactive, read-only terminal workstation.
+    Tui,
     /// Check local dependencies without connecting.
     Doctor,
     /// List configured device IDs.
@@ -107,6 +110,7 @@ fn save_report(path: &Path, value: &Value) -> Result<(), String> {
 
 async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
     match &cli.command {
+        Action::Tui => return Err("TUI must be started from an interactive terminal".into()),
         Action::BackupVerify { directory } => {
             let manifest=data::verify(directory).await?;
             return Ok((json!({"schema_version":1,"backup":manifest,"status":"verified_local_integrity","sensitive":true}),true));
@@ -341,6 +345,13 @@ fn render(v: &Value) {
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
     let cli = Cli::parse();
+    if matches!(&cli.command, Action::Tui) {
+        if cli.json { eprintln!("TUI does not support --json"); return ExitCode::from(1); }
+        return match workstation::run(&cli).await {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => { eprintln!("SystemRevive: {}", clean(&e)); ExitCode::from(1) }
+        };
+    }
     let result = tokio::select! {
         result = execute(&cli) => result,
         _ = tokio::signal::ctrl_c() => {

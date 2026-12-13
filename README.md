@@ -4,7 +4,7 @@
 
 An open-source system diagnostics and recovery platform designed for Android / Termux as a portable technical workstation.
 
-> Status: v0.1.0-alpha.9 development prototype. Source code is available; builds and real-device tests must be verified before release. Features in the planned section are not all implemented.
+> Status: v0.1.0-alpha.10 development prototype. Source code is available; builds and real-device tests must be verified before release. Features in the planned section are not all implemented.
 
 ## Vision
 
@@ -41,8 +41,10 @@ Proposed: MIT. Final license selection is pending.
 
 ## Alpha quick start
 
-See [Termux setup](docs/termux.md) and [changelog](CHANGELOG.md). Current commands: doctor, devices, check, diagnose, discover-adb, profile, android-packages, android-logs, android-app, android-app-plan, android-capabilities, windows-events, windows-plan, linux-events, linux-packages, linux-plan, rules, plan, backup, backup-verify, recovery-preview and recovery-apply. Diagnostics remain read-only. Alpha.9 adds one explicitly approved Android force-stop operation; it does not establish overall health or guarantee repair.
+See [Termux setup](docs/termux.md) and [changelog](CHANGELOG.md). Current commands: doctor, devices, check, diagnose, discover-adb, profile, android-packages, android-logs, android-app, android-app-plan, android-capabilities, windows-events, windows-plan, linux-events, linux-packages, linux-plan, rules, plan, backup, backup-verify, recovery-preview, recovery-apply and tui. Diagnostics remain read-only. Alpha.9 adds one explicitly approved Android force-stop operation; it does not establish overall health or guarantee repair.
 
 Alpha.8 adds [single-file data rescue](docs/data-rescue.md) for Linux SSH and Android ADB. Windows file rescue, recursive backups, restore and resume are not implemented.
 
 See [Recovery Execution](docs/recovery.md) for the first restricted write operation and safety requirements.
+
+Launch the [interactive workstation](docs/workstation.md) with `systemrevive tui` in an interactive terminal.
