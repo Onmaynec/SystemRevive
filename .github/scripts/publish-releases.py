@@ -136,7 +136,7 @@ def main():
         subprocess.run(["gh", "run", "download", str(runs["Rust CI"]), "--repo", repo, "--name", "release-package", "--dir", tmp], check=True)
         import sys
         subprocess.run([sys.executable, str(root / ".github/scripts/verify-release-package.py"), tmp, version], check=True)
-        names = {f"systemrevive-{version}-linux-x86_64.tar.gz", f"systemrevive-{version}-source.tar.gz", "SHA256SUMS"}
+        names = {f"systemrevive-{version}-linux-x86_64.tar.gz", f"systemrevive-{version}-android-arm64.tar.gz", f"systemrevive-{version}-source.tar.gz", "SHA256SUMS"}
         if {p.name for p in dest.iterdir()} != names or any(not p.is_file() or p.is_symlink() for p in dest.iterdir()):
             raise RuntimeError("Неверный комплект артефактов")
         sums = (dest / "SHA256SUMS").read_text().splitlines()

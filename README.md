@@ -4,7 +4,7 @@
 
 [![Rust CI](https://github.com/Onmaynec/SystemRevive/actions/workflows/ci.yml/badge.svg)](https://github.com/Onmaynec/SystemRevive/actions/workflows/ci.yml) [![Аудит зависимостей](https://github.com/Onmaynec/SystemRevive/actions/workflows/dependency-audit.yml/badge.svg)](https://github.com/Onmaynec/SystemRevive/actions/workflows/dependency-audit.yml) [![Релизы](https://img.shields.io/github/v/release/Onmaynec/SystemRevive?include_prereleases)](https://github.com/Onmaynec/SystemRevive/releases)
 
-**v0.1.0-rc.3 — Release Readiness** · карманная рабочая станция диагностики и восстановления на Android / Termux.
+**v0.1.0-rc.4 — Android Distribution & Final Acceptance** · карманная рабочая станция диагностики и восстановления на Android / Termux.
 
 [Документация](docs/README.md) · [Релизы](https://github.com/Onmaynec/SystemRevive/releases) · [Дорожная карта](docs/roadmap.md) · [История изменений](CHANGELOG.md)
 
@@ -55,7 +55,7 @@ cargo build --release --locked
 sh scripts/acceptance-local.sh
 ```
 
-История предварительных выпусков восстанавливается по исходным коммитам. Новые версии публикуются автоматизированным workflow после проверок CI и RustSec точного коммита main. Старые выпуски — исходники; будущие пакеты Linux x86_64 не являются бинарниками Android. [Политика релизов](docs/release-process.md) · [Матрица приёмки](docs/acceptance.md).
+История предварительных выпусков восстанавливается по исходным коммитам. Новые версии публикуются автоматизированным workflow после проверок CI и RustSec точного коммита main. Исторические alpha и RC.1–RC.2 доступны как исходники, RC.3 — также Linux x86_64. С RC.4 предусмотрен отдельный Android ARM64 пакет; фактическое наличие проверяйте в Releases. [Политика релизов](docs/release-process.md) · [Матрица приёмки](docs/acceptance.md).
 
 ## Ограничения
 
@@ -68,3 +68,7 @@ MIT предложена, но ещё не утверждена владельц
 [Участие в разработке](CONTRIBUTING.md) · [Документация](docs/README.md)
 
 RC.3: интеграционные проверки Windows/Linux через mock SSH и проверка состава, версии, ELF-архитектуры и SHA-256 релизных архивов. [Описание выпуска](docs/releases/v0.1.0-rc.3.md). Исторические 12 предварительных релизов опубликованы; RC.3 публикуется после CI при наличии прав.
+
+## Нативный пакет Android ARM64
+
+RC.4 добавляет кросс-линковку Android NDK с целевым API 26 и отдельный релизный TAR.GZ для Android ARM64. Это предварительный CLI-бинарник, не APK. После успешной публикации загрузите пакет из Releases и следуйте [руководству](docs/android-distribution.md). Реальное исполнение на устройстве ещё требует приёмки.

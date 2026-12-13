@@ -3,7 +3,8 @@
 set -eu
 umask 077
 repo=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-bin="$repo/target/release/systemrevive"
+bin="${1:-$repo/target/release/systemrevive}"
+case "$bin" in /*) ;; *) bin="$PWD/$bin";; esac
 [ -x "$bin" ] || { printf '%s\n' 'Build the release binary first.' >&2; exit 1; }
 tmp=$(mktemp -d)
 trap 'rm -f -- "$tmp/devices.toml" "$tmp/devices.toml.lock" "$tmp/devices.toml.lock.tmp"; rmdir -- "$tmp"' EXIT

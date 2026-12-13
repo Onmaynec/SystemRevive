@@ -7,6 +7,7 @@
 | v0.1.0-alpha.1 — alpha.10 | Foundation: основные модули реализованы |
 | v0.1.0-rc.1 — rc.2 | Стабилизация, Cargo.lock, CI |
 | v0.1.0-rc.3 | Подготовка выпуска, устранение результатов приёмки |
+| v0.1.0-rc.4 | Android Distribution & Final Acceptance |
 | v0.1.0 | Foundation Release после приёмки |
 | v0.2.0 | Advanced Android Rescue, исследования USB OTG |
 | v0.3.0 | Advanced Windows Rescue |
