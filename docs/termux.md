@@ -110,3 +110,7 @@ Run `./target/release/systemrevive tui` in Termux. See [keyboard controls](works
 ## RC stabilization
 
 See [installation](installation.md) and [acceptance](acceptance.md). Manual tests remain deferred until the owner chooses to run the complete checklist.
+
+## RC.2 quality and compatibility
+
+The dependency lockfile is now committed; use cargo build --release --locked and cargo test --workspace --locked. Successful empty Android package inventories and crash buffers are valid command responses, not proof of a healthy device. See [acceptance](acceptance.md).

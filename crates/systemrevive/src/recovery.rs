@@ -30,7 +30,8 @@ fn parse_state(package:&str,raw:&str)->Option<AppState>{
             let mut fields=row.split_whitespace().filter_map(|x|x.strip_prefix("stopped="));
             let s=match fields.next()?{"true"=>true,"false"=>false,_=>return None};
             if fields.next().is_some(){return None;}
-            if !row.split_whitespace().any(|x|x=="installed=true"){return None;}
+            let mut installed=row.split_whitespace().filter_map(|x|x.strip_prefix("installed="));
+            if installed.next()!=Some("true")||installed.next().is_some(){return None;}
             stopped=Some(s);
         }
     }
@@ -142,6 +143,7 @@ mod tests{
     }
     #[test]
     fn rejects_missing_or_ambiguous_state(){
+        assert!(parse_state("example.app","Package [example.app]\n versionCode=42\n User 0: installed=true installed=false stopped=false").is_none());
         assert!(parse_state("example.app","Package [example.app]\n versionCode=42").is_none());
         assert!(parse_state("example.app","Package [example.app]\n versionCode=42\n User 0: installed=true stopped=true stopped=false").is_none());
     }

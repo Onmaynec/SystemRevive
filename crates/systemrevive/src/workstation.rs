@@ -138,6 +138,11 @@ fn read_local(path:&Path,journal:bool)->JobResult{
         Ok((json!({"view":"local_report","note":"Saved evidence only; no live verification.","report":v}),true))
     }
 }
+fn scroll_limit(lines:&[String],width:u16)->u16{
+    let width=usize::from(width.saturating_sub(2)).max(1);
+    lines.iter().map(|s|s.len().max(1).div_ceil(width)).sum::<usize>().saturating_sub(1).min(u16::MAX as usize) as u16
+}
+
 fn draw(frame:&mut ratatui::Frame,app:&App){
     let area=frame.area();
     if area.width<28||area.height<12{
@@ -153,7 +158,7 @@ fn draw(frame:&mut ratatui::Frame,app:&App){
         frame.render_widget(Paragraph::new(format!("{}\n{}\nEnter: submit  Esc: cancel",kind.title(),clean(text)))
             .wrap(Wrap{trim:false}).block(Block::default().title("Local path").borders(Borders::ALL)),layout[1]);
     }else if app.show_report{
-        frame.render_widget(Paragraph::new(app.lines.join("\n")).scroll((app.scroll,0)).wrap(Wrap{trim:false})
+        frame.render_widget(Paragraph::new(app.lines.join("\n")).scroll((app.scroll.min(scroll_limit(&app.lines,area.width)),0)).wrap(Wrap{trim:false})
             .block(Block::default().title("Report / evidence").borders(Borders::ALL)),layout[1]);
     }else{
         let rows=app.devices.iter().map(|(id,t)|ListItem::new(format!("{}  {}",clean(id),target_label(*t)))).collect::<Vec<_>>();
@@ -212,21 +217,22 @@ pub async fn run(cli:&Cli)->Result<(),String>{
                     }
                     continue;
                 }
-                if key.code==KeyCode::Char('q'){break;}
+                let code=match key.code{KeyCode::Char(c)=>KeyCode::Char(c.to_ascii_lowercase()),other=>other};
+                if code==KeyCode::Char('q'){break;}
                 if app.show_report{
-                    match key.code{
+                    match code{
                         KeyCode::Esc=>app.show_report=false,
                         KeyCode::Up=>app.scroll=app.scroll.saturating_sub(1),
-                        KeyCode::Down=>app.scroll=app.scroll.saturating_add(1).min(30000),
+                        KeyCode::Down=>app.scroll=app.scroll.saturating_add(1).min(scroll_limit(&app.lines,terminal.size().map_err(|_|"cannot read terminal size")?.width)),
                         KeyCode::PageUp=>app.scroll=app.scroll.saturating_sub(8),
-                        KeyCode::PageDown=>app.scroll=app.scroll.saturating_add(8).min(30000),
+                        KeyCode::PageDown=>app.scroll=app.scroll.saturating_add(8).min(scroll_limit(&app.lines,terminal.size().map_err(|_|"cannot read terminal size")?.width)),
                         KeyCode::Home=>app.scroll=0,
                         KeyCode::Char('s')=>app.prompt=Some((Prompt::Save,String::new())),
                         _=>{},
                     }
                     continue;
                 }
-                match key.code{
+                match code{
                     KeyCode::Up=>app.selected=app.selected.saturating_sub(1),
                     KeyCode::Down=>app.selected=(app.selected+1).min(app.devices.len().saturating_sub(1)),
                     KeyCode::Char('r')=>app.reload(&cli.config),
@@ -236,7 +242,7 @@ pub async fn run(cli:&Cli)->Result<(),String>{
                     KeyCode::Char('c'|'d'|'p')|KeyCode::Enter=>{
                         if let Some((id,_))=app.devices.get(app.selected){
                             let id=id.clone();
-                            let action=match key.code{
+                            let action=match code{
                                 KeyCode::Char('c')=>Action::Check{id},
                                 KeyCode::Char('p')=>Action::Plan{id,output:None},
                                 _=>Action::Diagnose{id,output:None},
@@ -261,6 +267,11 @@ mod tests{
     fn report_escapes_remote_control_characters(){
         let v=json!({"evidence":"\u{001b}[2J"});
         assert!(report_lines(&v).iter().all(|l|!l.contains('\u{001b}')));
+    }
+    #[test]
+    fn scroll_is_bounded_by_content(){
+        assert_eq!(scroll_limit(&[],40),0);
+        assert_eq!(scroll_limit(&["a".repeat(80)],42),1);
     }
     #[test]
     fn small_terminal_draws_without_panicking(){

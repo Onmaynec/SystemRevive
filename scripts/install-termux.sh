@@ -5,7 +5,7 @@ umask 077
 repo=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 root="$HOME/.local/share/systemrevive"
 alias_path="$root/bin/srv"
-if [ ! -f "$repo/Cargo.lock" ]; then
+if [ ! -f "$repo/Cargo.lock" ] || [ -L "$repo/Cargo.lock" ]; then
     printf '%s\n' 'Cargo.lock missing; refusing an unlocked installation.' >&2
     exit 1
 fi
@@ -22,7 +22,7 @@ if [ -e "$alias_path" ] || [ -L "$alias_path" ]; then
 fi
 mkdir -p "$root"
 # Cargo tracks installed packages. Never pass --force or modify shell startup files.
-cargo install --locked --path "$repo/crates/systemrevive" --root "$root"
+CARGO_TARGET_DIR="$repo/target" cargo install --locked --path "$repo/crates/systemrevive" --root "$root"
 if [ ! -L "$alias_path" ]; then ln -s systemrevive "$alias_path"; fi
 "$root/bin/systemrevive" --version
 printf '%s\n' 'Installed. Add to your current shell with:' 'export PATH="$HOME/.local/share/systemrevive/bin:$PATH"' 'Then run: srv --help'

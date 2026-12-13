@@ -1,0 +1,25 @@
+name: Dependency audit
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - Cargo.lock
+      - '**/Cargo.toml'
+      - '.github/workflows/dependency-audit.yml'
+  pull_request:
+    paths:
+      - Cargo.lock
+      - '**/Cargo.toml'
+      - '.github/workflows/dependency-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install RustSec auditor
+        run: cargo +stable install cargo-audit --locked
+      - name: Check committed dependencies
+        run: cargo +stable audit

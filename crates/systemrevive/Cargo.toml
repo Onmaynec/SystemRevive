@@ -1,6 +1,6 @@
 [package]
 name = "systemrevive"
-version = "0.1.0-rc.1"
+version = "0.1.0-rc.2"
 edition = "2021"
 description = "Portable system diagnostics and recovery workstation"
 

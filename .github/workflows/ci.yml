@@ -7,25 +7,23 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain
         run: rustup toolchain install stable --profile minimal
       - name: Dependency lock
         run: |
-          if [ ! -f Cargo.lock ]; then
-            cargo +stable generate-lockfile
-            echo SR_LOCKFILE_BEGIN
-            cat Cargo.lock
-            echo SR_LOCKFILE_END
-          fi
+          test -f Cargo.lock
+          cargo +stable metadata --locked --format-version 1 >/dev/null
+          git diff --exit-code -- Cargo.lock
       - name: Test
         run: cargo +stable test --workspace --locked
       - name: Build
-        run: cargo +stable build --workspace --release
+        run: cargo +stable build --workspace --release --locked
       - name: CLI smoke
         run: |
+          ./target/release/systemrevive --version
           ./target/release/systemrevive --help
           ./target/release/systemrevive --config examples/devices.toml devices --json
           ./target/release/systemrevive --config smoke.toml profile add-adb test abc
@@ -37,8 +35,16 @@ jobs:
       - name: Shell syntax
         run: |
           for script in scripts/*.sh; do sh -n "$script"; done
-      - name: Lockfile artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: cargo-lock
-          path: Cargo.lock
+      - name: Installer lifecycle
+        run: sh scripts/ci-install-smoke.sh
+      - name: Lockfile unchanged
+        run: git diff --exit-code -- Cargo.lock
+  android-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: ARM64 Android target
+        run: rustup target add aarch64-linux-android --toolchain stable
+      - name: Cross-target type checking (not device execution)
+        run: cargo +stable check --workspace --locked --target aarch64-linux-android

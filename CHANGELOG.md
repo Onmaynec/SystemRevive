@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-rc.2 — Quality & Compatibility (unreleased)
+
+- Commit the actual RC.1 CI-generated Cargo.lock (112 packages; only the workspace package version changes); require locked metadata, tests and release builds.
+- Add Android ARM64 cross-target type checking, isolated installer lifecycle checks and RustSec dependency audit workflow.
+- Accept successful empty Android package inventory/crash logs; reject malformed package inventory and ambiguous installed state in recovery preflight.
+- Accept upper/lowercase workstation shortcuts and constrain report scroll to displayed content.
+- RC.1 CI passed 39 tests. RC.2 checks and manual device acceptance pending.
+
 ## 0.1.0-rc.1 — Foundation Stabilization (unreleased)
 
 - Harden SSH invocation: no local commands, password prompts or automatic host key updates.

@@ -20,3 +20,10 @@ Record the exact commit, Rust version, Android version, architecture, Termux ver
 - Local ARM64 acceptance and actual target tests documented.
 - Review license selection with owner, safety limitations, dependency advisories, compatibility and release notes.
 - No stable tag or published release before gates are met. Unsupported functions remain explicitly out of scope.
+
+## RC.2 automated gates
+
+- Locked metadata, tests and release build with no Cargo.lock changes.
+- Isolated Linux installer lifecycle (alias collision, actual installation, version, uninstall, preserved data).
+- aarch64-linux-android cargo check: cross-target type checking only, not Android linking or execution.
+- RustSec dependency audit: review findings before stable release; a successful audit is not a complete security review.
