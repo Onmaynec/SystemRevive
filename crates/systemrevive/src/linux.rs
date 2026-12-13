@@ -46,10 +46,11 @@ pub(crate) fn df_percent(raw:&str)->Option<u64>{
 fn iface_count(raw:&str)->Option<usize>{
     if !raw.contains("Receive") || !raw.contains("Transmit"){return None;}
     let mut count=0;
+    let mut seen=std::collections::BTreeSet::new();
     for line in raw.lines().skip(2){
         if line.trim().is_empty(){continue;}
         let (name,fields)=line.split_once(':')?;
-        if name.trim().is_empty(){return None;}
+        if name.trim().is_empty() || !seen.insert(name.trim()){return None;}
         let cols:Vec<_>=fields.split_whitespace().collect();
         if cols.len()!=16 || cols.iter().any(|n|n.parse::<u64>().is_err()){return None;}
         count+=1;
@@ -115,7 +116,9 @@ async fn failed_units(host:&str,user:&str,port:u16,seconds:u64)->Probe{
         }){mark_invalid(&mut p);}
         else{
             let names:Vec<_>=rows.iter().filter_map(|l|l.split_whitespace().next()).collect();
-            p.evidence=Some(json!({"count":names.len(),"units":names}).to_string());
+            let unique:std::collections::BTreeSet<_>=names.iter().copied().collect();
+            if unique.len()!=names.len(){mark_invalid(&mut p);}
+            else{p.evidence=Some(json!({"count":names.len(),"units":names}).to_string());}
         }
     }
     p
@@ -193,6 +196,7 @@ mod tests{
     fn network_summary_requires_valid_counters(){
         let raw="Inter-| Receive | Transmit\nface | counters\nlo: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0";
         assert_eq!(iface_count(raw),Some(1));
+        assert_eq!(iface_count(&format!("{raw}\nlo: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0")),None);
         assert_eq!(iface_count("bad"),None);
     }
 }

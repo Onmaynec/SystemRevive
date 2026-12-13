@@ -96,6 +96,12 @@ def main():
         return
     history = json.loads((root / ".github/release-history.json").read_text())
     for entry in history:
+        # Existing published history is immutable. Verify its exact tag, not a mutable rerun status.
+        if release_exists(entry["tag"]):
+            if tag_sha(entry["tag"]) != entry["sha"]:
+                raise RuntimeError("Конфликт исторического тега")
+            print(f"{entry['tag']}: история уже опубликована")
+            continue
         verify_history(entry)
         if sha != main_sha():
             raise RuntimeError("main изменился, повторите публикацию на новом SHA")
@@ -128,6 +134,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         dest = pathlib.Path(tmp)
         subprocess.run(["gh", "run", "download", str(runs["Rust CI"]), "--repo", repo, "--name", "release-package", "--dir", tmp], check=True)
+        import sys
+        subprocess.run([sys.executable, str(root / ".github/scripts/verify-release-package.py"), tmp, version], check=True)
         names = {f"systemrevive-{version}-linux-x86_64.tar.gz", f"systemrevive-{version}-source.tar.gz", "SHA256SUMS"}
         if {p.name for p in dest.iterdir()} != names or any(not p.is_file() or p.is_symlink() for p in dest.iterdir()):
             raise RuntimeError("Неверный комплект артефактов")

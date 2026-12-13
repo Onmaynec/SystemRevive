@@ -32,6 +32,8 @@ jobs:
           ./target/release/systemrevive --config smoke.toml devices --json
           ./target/release/systemrevive tui --help
           if ./target/release/systemrevive tui </dev/null; then exit 1; fi
+      - name: Интеграционные проверки Windows и Linux (mock SSH)
+        run: python3 scripts/ci-mock-ssh.py
       - name: Shell syntax
         run: |
           for script in scripts/*.sh; do sh -n "$script"; done
@@ -53,6 +55,11 @@ jobs:
           tar -czf "dist/systemrevive-$version-linux-x86_64.tar.gz" -C package .
           git archive --format=tar.gz --prefix="SystemRevive-$version/" -o "dist/systemrevive-$version-source.tar.gz" HEAD
           (cd dist && sha256sum *.tar.gz > SHA256SUMS)
+          python3 .github/scripts/verify-release-package.py dist "$version"
+          tmp=$(mktemp -d)
+          tar -xzf "dist/systemrevive-$version-linux-x86_64.tar.gz" -C "$tmp"
+          test "$("$tmp/systemrevive" --version)" = "systemrevive $version"
+          rm -rf -- "$tmp"
       - name: Артефакты для публикации
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4

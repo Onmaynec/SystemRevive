@@ -17,7 +17,10 @@ pub(crate) fn valid(id: &str, v: &Value) -> bool {
     match id {
         "windows.os" => v["version"].as_str().is_some_and(|s| !s.is_empty()) && v["build"].as_str().is_some_and(|s| !s.is_empty()) && v["total_kib"].as_u64().zip(v["free_kib"].as_u64()).and_then(|(t,f)|ratio(t,f)).is_some(),
         "windows.disk" => v["drive"].as_str().is_some_and(|s| s.len()==2 && s.as_bytes()[0].is_ascii_alphabetic() && s.ends_with(':')) && v["total_bytes"].as_u64().zip(v["free_bytes"].as_u64()).and_then(|(t,f)|ratio(t,f)).is_some(),
-        "windows.services" => v.as_array().is_some_and(|a| a.len()<=5 && a.iter().all(|x| x["name"].as_str().is_some_and(|s| matches!(s,"wuauserv"|"BITS"|"EventLog"|"Winmgmt"|"CryptSvc")) && x["status"].as_str().is_some() && x["start_type"].as_str().is_some())),
+        "windows.services" => v.as_array().is_some_and(|a| {
+            let mut seen=std::collections::BTreeSet::new();
+            a.len()<=5 && a.iter().all(|x| x["name"].as_str().is_some_and(|s| matches!(s,"wuauserv"|"BITS"|"EventLog"|"Winmgmt"|"CryptSvc") && seen.insert(s)) && x["status"].as_str().is_some_and(|s| !s.is_empty()) && x["start_type"].as_str().is_some_and(|s| !s.is_empty()))
+        }),
         "windows.events" => v.as_array().is_some_and(|a| a.len()<=50 && a.iter().all(|x| x["id"].as_u64().is_some() && matches!(x["level"].as_u64(),Some(1|2)) && x["provider"].as_str().is_some() && x["utc"].as_str().is_some())),
         "windows.reboot" => v["cbs"].is_boolean() && v["update"].is_boolean(),
         _ => false,
@@ -81,6 +84,10 @@ mod tests{
     }
     #[test]
     fn event_schema_rejects_unexpected_shape(){
+        let svc=serde_json::json!({"name":"BITS","status":"Stopped","start_type":"Manual"});
+        assert!(!valid("windows.services",&serde_json::json!([svc.clone(),svc])));
+        let p=Probe{id:"windows.reboot",status:"ok",evidence:Some(r#"{"cbs":false,"update":true}"#.into()),error:None,error_code:None};
+        assert_eq!(findings(&[p])[0].id,"SR-WIN-REBOOT-PENDING");
         assert!(valid("windows.events",&serde_json::json!([])));
         assert!(!valid("windows.events",&serde_json::json!([{"id":1,"level":4}])));
     }
