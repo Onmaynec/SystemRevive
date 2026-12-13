@@ -1,6 +1,8 @@
-# Termux installation (RC)
+# Установка и удаление в Termux
 
-Install dependencies manually: pkg install git rust openssh android-tools. Clone the repository to private Termux home, review the scripts, and run:
+[Документация](README.md)
+
+Установите зависимости вручную: pkg install git rust openssh android-tools. Клонируйте репозиторий в приватный HOME и изучите скрипты.
 
 ```sh
 sh scripts/install-termux.sh
@@ -9,10 +11,6 @@ srv --version
 srv tui
 ```
 
-The installer requires a committed Cargo.lock and builds with cargo install --locked. It uses a dedicated Cargo root under HOME, creates the srv symlink without overwriting unrelated paths, and does not edit shell startup files or install packages. Use a trusted private HOME; concurrent modifications are not supported. If an existing installation conflicts, inspect it instead of forcing overwrite. The profile path still defaults to devices.toml in the current directory; use --config to select a profile explicitly. No configuration is automatically created.
+Установщик требует Cargo.lock, запускает cargo install --locked, использует выделенный Cargo root в HOME и target проекта, создаёт srv без перезаписи чужого пути. Не редактирует shell startup, не устанавливает пакеты. Доверенный HOME, без конкурентных изменений; при конфликте разберитесь, не применяйте --force. devices.toml остаётся в текущем каталоге, другой путь задаётся --config; профили автоматически не создаются.
 
-Uninstall with sh scripts/uninstall-termux.sh. Cargo removes its tracked binary and the script removes only the expected srv symlink. It does not delete user data or shell configuration. If Cargo is unavailable or the installation is damaged, inspect the dedicated root manually; never recursively delete arbitrary paths.
-
-This is a release candidate; actual Termux installation and TUI behavior require acceptance.
-
-RC.2 includes the workspace lockfile and CI exercises the actual installation/uninstallation scripts in an isolated Linux HOME. The installer uses the workspace target directory to reuse build artifacts. This does not establish Termux device compatibility; manual installation acceptance remains required.
+Удаление: sh scripts/uninstall-termux.sh. Cargo удаляет отслеживаемый бинарник, скрипт — только ожидаемую ссылку srv. Профили, отчёты, копии, shell-конфигурация сохраняются. При повреждении установки проверяйте выделенный root вручную. Linux CI проверил жизненный цикл RC.2; реальная установка Termux ещё требует приёмки.

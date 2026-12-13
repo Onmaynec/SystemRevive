@@ -1,6 +1,8 @@
-# Data Rescue Foundation (alpha.8)
+# Спасение данных — Data Rescue
 
-Only copy files you own or are authorized to access. The controller requires an existing authenticated Linux SSH or authorized Android ADB profile. SSH host verification stays enabled. Android uses shell -T (no PTY), and targets need test, cat and sha256sum. No root, elevation, writes or deletion on the target.
+[Документация](README.md)
+
+Копируйте только разрешённые файлы. Поддерживаются существующие Linux SSH и Android ADB профили. На цели нужны test, cat, sha256sum; ADB shell -T без PTY. Нет повышения прав, записи или удаления на цели.
 
 ```sh
 systemrevive backup linux /home/operator/document.pdf rescued-linux --timeout 120
@@ -8,8 +10,8 @@ systemrevive backup phone '/sdcard/Documents/my file.txt' rescued-phone --max-mi
 systemrevive backup-verify rescued-linux --json
 ```
 
-Destination must be a new directory in a trusted private local parent. On Unix permissions are 0700 for the directory and 0600 for files, subject to filesystem behavior. Do not use shared external storage or untrusted concurrently modified paths. A backup contains payload.bin and manifest.json. The manifest records the source path, device ID, transport, size, SHA-256, pre/post remote checksums and completion time. It is not signed or encrypted. It may contain sensitive information. Verify compares the payload to the manifest locally, without connecting or requiring a profile. It does not authenticate an altered manifest or prove current remote contents.
+Новый каталог назначения должен находиться в доверенном приватном каталоге. Unix: 0700 на каталог, 0600 на файлы с учётом ФС. Не используйте общее хранилище и пути, которые могут одновременно заменяться другими процессами. payload.bin — данные; manifest.json — маркер завершения, путь источника, ID цели, транспорт, размер, SHA-256 до и после, время. Манифест не подписан и не зашифрован. Offline verify сравнивает содержимое с манифестом, не удостоверяет подлинность изменённого манифеста и актуальность удалённого файла.
 
-The source path must be absolute POSIX ASCII with simple names, spaces and parentheses; no traversal, shell metacharacters or leaf symlink. Parent symlinks can resolve normally. Source is required to be a regular file at each command's check; remote changes between checks are not prevented. Matching hashes detect ordinary transfer corruption and most concurrent file changes, not adversarial targets or atomic filesystem snapshots. No directory copy, Windows transfer, sparse-file preservation, metadata preservation, restore, resume or encryption yet. The size limit applies to received bytes; remote hashing can read the source independently and each command has its own timeout. On failure/cancellation cleanup is best effort; abrupt termination can leave an incomplete directory, which must never be treated as a verified backup. No existing destination is overwritten. Verify assumes local files are not being concurrently replaced; a manifest is a completion marker, not a transaction journal.
+Абсолютный ASCII POSIX-путь с простыми именами, пробелами и скобками; без traversal, shell-метасимволов и конечной символической ссылки. Ссылки в родительских каталогах могут разрешаться. Проверяется обычный файл при каждом запросе, гонка между проверками остаётся. Совпадающие хеши обнаруживают обычное повреждение и большинство изменений, но не гарантируют атомарный снимок или честность удалённой системы. Лимит 1–1024 МиБ (64 по умолчанию) на полученные байты; удалённое хеширование читает файл отдельно, таймаут на команду. При отмене очистка best-effort; авария может оставить неполный каталог. Не считайте его успешной копией. Перезаписи нет.
 
-Exit 0 on success; runtime failures return 1 with an error message (JSON if requested). Ctrl-C returns 130. Remote file access depends on the authenticated account and target Android restrictions.
+Нет каталогов, Windows transfer, sparse/metadata preservation, restore, resume, шифрования. Exit 0 — успех, 1 — ошибка, 130 — отмена. Реальные передачи ещё требуют испытаний.

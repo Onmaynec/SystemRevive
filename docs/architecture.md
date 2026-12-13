@@ -1,41 +1,19 @@
-# Architecture proposal
+# Архитектура SystemRevive
 
-Status: draft, pending owner review and real-device tests.
+[Документация](README.md)
 
-## Scope
+Основной контроллер — ARM64 Android/Termux; Linux — вторичная среда разработки. Windows/Linux цели через SSH, Android через разрешённый ADB. Контроллер без root; права определяются разрешениями цели. USB OTG, Fastboot и загрузочная среда — исследования, не заявленные возможности.
 
-Android ARM64 / Termux is the primary controller. Windows and Linux targets use authenticated SSH; Android targets use authorized wireless ADB. Linux desktop is a secondary development and testing controller. Root on the controller is not assumed. USB OTG, fastboot and bootable PC recovery are later feasibility tracks, not guaranteed capabilities.
+Rust workspace: clap, serde, Tokio, TOML, SHA-256, Ratatui/Crossterm. Логические модули пока внутри одного crate.
 
-## Proposed stack
+| Модуль | Контракт |
+|---|---|
+| main/profile | CLI, профили, JSON, коды возврата |
+| runner/diagnostics | Фиксированные шаблоны, аргументы без локальной оболочки, таймаут, лимиты, явная цель |
+| android/apps/windows/linux | Платформенные данные и парсеры |
+| engine | Каталог правил, покрытие, findings и советы |
+| data | Потоковое чтение, SHA-256 и манифест |
+| recovery | Preview, подтверждение, ограниченный dispatch, журнал и проверка |
+| workstation | TUI без автоматического ремонта |
 
-Rust Cargo workspace, clap, serde, Tokio for bounded asynchronous work, TOML profiles. SQLite for later session history; Ratatui for a later TUI. Initial transport adapters invoke installed OpenSSH and ADB without a local shell. Use explicit argument arrays and fixed remote command templates; never interpolate untrusted input. Retain SSH host-key verification and user-authorized ADB pairing; credentials stay with platform tools.
-
-## Components
-
-- CLI: argument parsing, JSON/text output and exit codes.
-- Core: device identity, capabilities, sessions and structured errors.
-- Transport: SSH/ADB, cancellation, bounded output and timeouts.
-- Diagnostics: read-only probes, normalized evidence and deterministic rules.
-- Recovery (later): planning, approval, execution, verification and supported rollback.
-- Storage (later): reports, session history and backup manifests.
-
-Start as logical modules; split crates where boundaries justify the overhead.
-
-## Data contracts
-
-Versioned JSON with device ID, platform, transport, capabilities, probe ID, timestamp, status (ok, warning, failed, unavailable), evidence references, finding ID, severity, confidence and suggested next step. Unknown or denied access must never appear healthy. Reports omit secrets and minimize personal information.
-
-Proposed SystemRevive Rules format: version, platform, required capabilities, typed predicates, evidence references and remediation references. No arbitrary commands embedded in downloaded rules. Initial rules are built in and reviewed.
-
-## Safety
-
-- Explicit target selection and authorization; no authentication or bootloader bypass.
-- Read-only by default; verify host identity.
-- Repair plans bind to target identity and evidence, revalidate before use, and require explicit approval.
-- Destructive operations disabled by default; backup and rollback only where supported.
-- Bound time, output and concurrency; provide cancellation, audit records and secret redaction.
-- No plaintext password storage or exposed services by default.
-
-## Foundation acceptance
-
-Linux CI and build/run on real ARM64 Termux. Verify authenticated SSH and wireless ADB with authorized devices. Test timeouts, missing tools, unauthorized devices, changed host keys, malformed output and cancellation. Document schema version, stable exit codes, setup and limitations. No automated repair in v0.1.0.
+Данные: экспериментальная JSON schema v1, probe id/status/evidence/error, assessment, findings, план. Не все признаки нормализованы; отсутствие доступа не означает здоровье. Секреты не хранятся в профилях, но отчёты могут содержать чувствительные сведения. Доверие опирается на SSH host key/ADB authorization; идентичность recovery best-effort, без аттестации. Фиксированные команды, безопасная валидация параметров, лимиты и явное подтверждение, без произвольного выполнения. Нет гарантии атомарного snapshot/rollback. SQLite, внешние правила, плагины и расширение транспорта — будущее.

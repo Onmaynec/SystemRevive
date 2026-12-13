@@ -1,0 +1,110 @@
+[
+  {
+    "version": "0.1.0-alpha.1",
+    "tag": "v0.1.0-alpha.1",
+    "title": "Foundation",
+    "sha": "dbe985365694f3686dc4fe7a49226b78963f7a9f",
+    "ci_run": 48416072411,
+    "ci": "success",
+    "notes": "docs/releases/v0.1.0-alpha.1.md"
+  },
+  {
+    "version": "0.1.0-alpha.2",
+    "tag": "v0.1.0-alpha.2",
+    "title": "Transport & Diagnostics Hardening",
+    "sha": "ba4fc4d5226300db0732275f8b8704aa5a961beb",
+    "ci_run": 48419327330,
+    "ci": "success",
+    "notes": "docs/releases/v0.1.0-alpha.2.md"
+  },
+  {
+    "version": "0.1.0-alpha.3",
+    "tag": "v0.1.0-alpha.3",
+    "title": "Android Rescue Foundation",
+    "sha": "524d71706543a7840e3e897bf2df25ac256fbfef",
+    "ci_run": 48506946126,
+    "ci": "failure",
+    "notes": "docs/releases/v0.1.0-alpha.3.md"
+  },
+  {
+    "version": "0.1.0-alpha.4",
+    "tag": "v0.1.0-alpha.4",
+    "title": "Android Application & Recovery Toolkit",
+    "sha": "09dcdc5549ffddd3d196ba0477780ec9a7f2f59a",
+    "ci_run": 48522083147,
+    "ci": "success",
+    "notes": "docs/releases/v0.1.0-alpha.4.md"
+  },
+  {
+    "version": "0.1.0-alpha.5",
+    "tag": "v0.1.0-alpha.5",
+    "title": "Windows Rescue Foundation",
+    "sha": "ef0895e2608f29425339bb717a8a0f8fedc4ec7c",
+    "ci_run": 48522614092,
+    "ci": "success",
+    "notes": "docs/releases/v0.1.0-alpha.5.md"
+  },
+  {
+    "version": "0.1.0-alpha.6",
+    "tag": "v0.1.0-alpha.6",
+    "title": "Linux Rescue Foundation",
+    "sha": "b7508009c2ecd988cc87787ed2deef043b3e1931",
+    "ci_run": 48775842667,
+    "ci": "success",
+    "notes": "docs/releases/v0.1.0-alpha.6.md"
+  },
+  {
+    "version": "0.1.0-alpha.7",
+    "tag": "v0.1.0-alpha.7",
+    "title": "Unified Diagnostic Engine",
+    "sha": "ce53d938ea000a3f479365d5270aa6a82005bf31",
+    "ci_run": 48776478910,
+    "ci": "success",
+    "notes": "docs/releases/v0.1.0-alpha.7.md"
+  },
+  {
+    "version": "0.1.0-alpha.8",
+    "tag": "v0.1.0-alpha.8",
+    "title": "Data Rescue Foundation",
+    "sha": "278b6c0056d37457c4aab31ca119add03bdc6faf",
+    "ci_run": 49050817589,
+    "ci": "success",
+    "notes": "docs/releases/v0.1.0-alpha.8.md"
+  },
+  {
+    "version": "0.1.0-alpha.9",
+    "tag": "v0.1.0-alpha.9",
+    "title": "Recovery Execution Engine",
+    "sha": "1ee95a6f6263abf73088bc1a4ad1c45415e6e118",
+    "ci_run": 49051012844,
+    "ci": "success",
+    "notes": "docs/releases/v0.1.0-alpha.9.md"
+  },
+  {
+    "version": "0.1.0-alpha.10",
+    "tag": "v0.1.0-alpha.10",
+    "title": "Interactive Terminal Workstation",
+    "sha": "6fd054165b2204fa71ef034f91d939c45645da2d",
+    "ci_run": 49051267327,
+    "ci": "success",
+    "notes": "docs/releases/v0.1.0-alpha.10.md"
+  },
+  {
+    "version": "0.1.0-rc.1",
+    "tag": "v0.1.0-rc.1",
+    "title": "Foundation Stabilization",
+    "sha": "a0d7466b0fd2543acf3d493fb39190dbb351781f",
+    "ci_run": 49051811340,
+    "ci": "success",
+    "notes": "docs/releases/v0.1.0-rc.1.md"
+  },
+  {
+    "version": "0.1.0-rc.2",
+    "tag": "v0.1.0-rc.2",
+    "title": "Quality & Compatibility",
+    "sha": "67ef5e952da8f3414c30e845584f39508e7f81de",
+    "ci_run": 49052600246,
+    "ci": "success",
+    "notes": "docs/releases/v0.1.0-rc.2.md"
+  }
+]

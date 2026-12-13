@@ -1,29 +1,35 @@
-# Foundation RC acceptance
+# Приёмка Foundation и совместимость
 
-Record the exact commit, Rust version, Android version, architecture, Termux version and sanitized output. Do not publish reports containing private paths, IDs or logs.
+[Документация](README.md)
 
-## Local controller (no remote operations)
-- cargo build --release --locked and cargo test --workspace --locked
-- sh scripts/acceptance-local.sh (requires ssh and adb installed)
-- Install and uninstall using scripts, verify srv alias and preservation of existing profiles/data.
-- Launch tui, test compact portrait/landscape, arrows, path prompts, cancellation, and terminal restoration. Verify non-interactive invocation is rejected.
+Фиксируйте SHA коммита, Rust, Android, архитектуру, версию Termux и обезличенный вывод. Не публикуйте приватные пути, ID и журналы.
 
-## Authorized real targets (manual, explicit)
-- SSH Windows and Linux: verify independently obtained host keys, configure key authentication, check and diagnose, then events and advisory plans. Try deliberately unreachable target and untrusted key separately.
-- Android: authorized wireless ADB, check, diagnose, package inventory, app metadata and opt-in crash logs. Check offline/unauthorized behavior.
-- Data rescue: copy a small non-sensitive binary file from Linux and Android, verify locally, compare SHA-256 independently, check no overwrite and deliberate corruption using a disposable copy.
-- Recovery: use a disposable third-party test app with no unsaved work. Review preview, verify invalid confirmation causes no action, apply with a new journal, verify stopped state and reopen manually. Never test against a critical app.
-- Confirm all commands preserve intended boundaries; record any unknown outcomes, do not retry blindly.
+| Среда | Что подтверждено | Что осталось |
+|---|---|---|
+| Linux x86_64 CI | RC.2 locked tests/build, lifecycle, mock-тесты | Проверка новых коммитов |
+| Android ARM64 cross-check | RC.2 cargo check | Линковка и реальное исполнение |
+| ARM64 Termux | Alpha.1 локальная сборка и 7 тестов | RC.2 сборка, установка, TUI |
+| Windows SSH | Логика в коде и Linux CI | Реальная сессия PowerShell |
+| Linux SSH | Mock-тесты | Реальная диагностика и backup |
+| Android ADB | Mock-тесты | Реальные диагностика, backup и recovery |
 
-## Release gates
-- All automated checks green on exact candidate commit with Cargo.lock committed.
-- Local ARM64 acceptance and actual target tests documented.
-- Review license selection with owner, safety limitations, dependency advisories, compatibility and release notes.
-- No stable tag or published release before gates are met. Unsupported functions remain explicitly out of scope.
+## Локальные проверки без удалённых операций
 
-## RC.2 automated gates
+```sh
+cargo build --release --locked
+cargo test --workspace --locked
+sh scripts/acceptance-local.sh
+```
 
-- Locked metadata, tests and release build with no Cargo.lock changes.
-- Isolated Linux installer lifecycle (alias collision, actual installation, version, uninstall, preserved data).
-- aarch64-linux-android cargo check: cross-target type checking only, not Android linking or execution.
-- RustSec dependency audit: review findings before stable release; a successful audit is not a complete security review.
+Установка/удаление, srv, сохранность данных. TUI: портрет/альбом, клавиши, отмена, восстановление терминала, отказ без TTY.
+
+## Реальные разрешённые цели
+
+1. Windows/Linux SSH: независимая проверка ключа, key auth, check, diagnose, events, plan. Отдельно недоступная цель и недоверенный ключ.
+2. Android ADB: check, diagnose, пакеты, приложение, добровольный crash log; offline/unauthorized.
+3. Backup: небольшой нечувствительный бинарный файл Linux/Android, независимый SHA-256, verify, отказ перезаписи, повреждение одноразовой копии.
+4. Recovery: некритичное тестовое приложение без несохранённой работы, preview, неверное подтверждение без действия, apply с новым журналом, stopped, ручное открытие и проверка проблемы. Не повторять вслепую при неизвестном результате.
+
+## Условия стабильного релиза
+
+Зелёные проверки точного SHA с Cargo.lock; реальные тесты контроллера и целей; проверка RustSec и ограничений безопасности; утверждённая лицензия; проверенная документация и артефакты. Стабильный выпуск до приёмки не публикуется. Cross-check не является подтверждением аппаратной совместимости, аудит зависимостей — не полный аудит безопасности.

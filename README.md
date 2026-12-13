@@ -1,54 +1,68 @@
 # SystemRevive
 
-**Diagnose. Repair. Revive.**
+<p align="center"><b>Диагностируй. Восстанавливай. Возвращай к жизни.</b></p>
 
-An open-source system diagnostics and recovery platform designed for Android / Termux as a portable technical workstation.
+[![Rust CI](https://github.com/Onmaynec/SystemRevive/actions/workflows/ci.yml/badge.svg)](https://github.com/Onmaynec/SystemRevive/actions/workflows/ci.yml) [![Аудит зависимостей](https://github.com/Onmaynec/SystemRevive/actions/workflows/dependency-audit.yml/badge.svg)](https://github.com/Onmaynec/SystemRevive/actions/workflows/dependency-audit.yml) [![Релизы](https://img.shields.io/github/v/release/Onmaynec/SystemRevive?include_prereleases)](https://github.com/Onmaynec/SystemRevive/releases)
 
-> Status: v0.1.0-rc.2 release candidate (source; not yet released). Source code is available; builds and real-device tests must be verified before release. Features in the planned section are not all implemented.
+**v0.1.0-rc.2 — Quality & Compatibility** · карманная рабочая станция диагностики и восстановления на Android / Termux.
 
-## Vision
+[Документация](docs/README.md) · [Релизы](https://github.com/Onmaynec/SystemRevive/releases) · [Дорожная карта](docs/roadmap.md) · [История изменений](CHANGELOG.md)
 
-Use an Android phone to diagnose and maintain authorized Windows, Linux and Android devices over existing, authenticated connections. SystemRevive aims to turn collected evidence into understandable findings and reviewable recovery plans, rather than merely wrap shell commands.
+> Кандидат на выпуск, не стабильная версия. Управляйте только собственными или явно разрешёнными устройствами. Реальные удалённые сценарии ещё требуют приёмки.
 
-## Planned capabilities
+## Что работает
 
-- Device inventory and connection management (SSH and ADB).
-- Read-only diagnostics, structured evidence and explainable findings.
-- Explicitly approved recovery plans, verification and supported rollback.
-- Resumable file rescue and integrity verification.
-- Local-first reports, session history and a mobile-friendly terminal interface.
-- Extensible platform adapters and diagnostic rules.
+- SSH для Windows и Linux, авторизованный ADB для Android, локальные TOML-профили.
+- Диагностика ОС, памяти, накопителей, служб, батареи, приложений и журналов; единый каталог из десяти правил.
+- Проверка полноты данных, JSON-отчёты и рекомендательные планы без автоматического ремонта.
+- Спасение отдельных файлов Linux/Android с SHA-256 до и после передачи, локальная проверка манифеста.
+- Ограниченное восстановление Android: force-stop стороннего приложения после предпросмотра, явного подтверждения и журналирования.
+- Интерактивный TUI на Ratatui, установка для текущего пользователя, алиас srv.
 
-## Proposed first milestone
+## Быстрый запуск в Termux
 
-**v0.1.0 — Foundation:** a Rust CLI with local device profiles, transport capability checks, authenticated SSH and wireless ADB, initial read-only diagnostics, JSON output and automated tests.
+```sh
+pkg update
+pkg install git rust openssh android-tools
+git clone https://github.com/Onmaynec/SystemRevive.git
+cd SystemRevive
+cargo build --release --locked
+./target/release/systemrevive doctor
+./target/release/systemrevive tui
+```
 
-No root is assumed on the controlling phone. Target privileges depend on the operation. ADB authorization and SSH access must already be available or configured by the device owner. Offline or unbootable computers require a separate recovery environment; USB OTG and fastboot are hardware-dependent and not guaranteed.
+Для сохранения команды в PATH используйте [установщик](docs/installation.md). Для подключения создайте профиль с реальными разрешёнными адресами и настройте SSH/ADB заранее: [руководство](docs/termux.md). Пример профиля — [examples/devices.toml](examples/devices.toml).
 
-## Design documents
+## Основные команды
 
-- [Architecture and scope](docs/architecture.md)
-- [Development roadmap](docs/roadmap.md)
+| Команда | Назначение |
+|---|---|
+| doctor / devices / discover-adb | Инструменты и известные устройства |
+| profile add-ssh / add-adb / validate / remove | Локальные профили |
+| check / diagnose / rules / plan | Диагностика, правила и рекомендации |
+| android-packages / android-logs / android-app / android-app-plan / android-capabilities | Android |
+| windows-events / windows-plan | Windows |
+| linux-events / linux-packages / linux-plan | Linux |
+| backup / backup-verify | Спасение и проверка файлов |
+| recovery-preview / recovery-apply | Подтверждаемая остановка Android-приложения |
+| tui | Терминальная рабочая станция |
 
-## Safety
+## Проверки и выпуск
 
-Only operate on systems you own or have explicit permission to administer. Diagnostics are read-only by default. Repairs must be previewed and explicitly approved. The project will not bypass device authentication or bootloader locks.
+```sh
+cargo test --workspace --locked
+cargo build --release --locked
+sh scripts/acceptance-local.sh
+```
 
-## License
+История предварительных выпусков восстанавливается по исходным коммитам. Новые версии публикуются автоматизированным workflow после проверок CI и RustSec точного коммита main. Старые выпуски — исходники; будущие пакеты Linux x86_64 не являются бинарниками Android. [Политика релизов](docs/release-process.md) · [Матрица приёмки](docs/acceptance.md).
 
-Proposed: MIT. Final license selection is pending.
+## Ограничения
 
+USB OTG, Fastboot, загрузочная среда, восстановление файлов на удалённое устройство, рекурсивный backup и автоматическое устранение неисправностей Windows/Linux пока не реализованы. Отчёты могут содержать чувствительные данные. [Безопасность](SECURITY.md).
 
-## Alpha quick start
+## Лицензия
 
-See [Termux setup](docs/termux.md) and [changelog](CHANGELOG.md). Current commands: doctor, devices, check, diagnose, discover-adb, profile, android-packages, android-logs, android-app, android-app-plan, android-capabilities, windows-events, windows-plan, linux-events, linux-packages, linux-plan, rules, plan, backup, backup-verify, recovery-preview, recovery-apply and tui. Diagnostics remain read-only. Alpha.9 adds one explicitly approved Android force-stop operation; it does not establish overall health or guarantee repair.
+MIT предложена, но ещё не утверждена владельцем. До появления LICENSE не следует считать проект распространяемым на условиях MIT.
 
-Alpha.8 adds [single-file data rescue](docs/data-rescue.md) for Linux SSH and Android ADB. Windows file rescue, recursive backups, restore and resume are not implemented.
-
-See [Recovery Execution](docs/recovery.md) for the first restricted write operation and safety requirements.
-
-Launch the [interactive workstation](docs/workstation.md) with `systemrevive tui` in an interactive terminal.
-
-See [RC acceptance checklist](docs/acceptance.md) and [Termux installation](docs/installation.md). Do not treat this candidate as stable before completing the release gates.
-
-RC.2 commits the dependency lockfile generated by RC.1 CI. Use `cargo build --release --locked`. CI includes Android ARM64 cross-target type checking and an isolated install/uninstall lifecycle; neither substitutes for hardware acceptance.
+[Участие в разработке](CONTRIBUTING.md) · [Документация](docs/README.md)

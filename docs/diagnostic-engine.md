@@ -1,5 +1,17 @@
-# Unified diagnostic engine (alpha.7)
+# Единый диагностический движок
 
-Collectors return Probe records. The shared engine selects a target-specific expected-probe catalog, verifies unique successful evidence and evaluates built-in typed threshold rules using platform parsers. Rule states: triggered, not_triggered, unknown, not_applicable, not_requested. Coverage tracks unavailable and not-run probes separately, plus unknown conditional applicability. A warning is not a conclusive diagnosis, and missing evidence is never a pass. Severity currently supports warning only. Rule-set version 1; report schema v1 additive and still experimental.
+[Документация](README.md)
 
-Plan generation derives non-executable advice from triggered findings and exposes unknown rules. No arbitrary shell commands are accepted from rules or plans. External declarative rules, persistence, evidence hashes, timestamps per probe, correlation and execution approval are future work.
+Коллекторы возвращают Probe. Движок выбирает ожидаемые probes по платформе, проверяет уникальность успешных доказательств, применяет типизированные пороги из каталога десяти встроенных правил. Версия каталога 1, JSON schema v1 экспериментальна.
+
+| Состояние | Значение |
+|---|---|
+| triggered | Порог сработал |
+| not_triggered | Порог не сработал |
+| unknown | Нет корректных данных |
+| not_applicable | Правило неприменимо |
+| not_requested | Правило не запрашивалось |
+
+Покрытие различает unavailable, not_run и conditional_unknown. Если подключение не удалось, ожидаемые проверки не исчезают из отчёта. systemd-правило неприменимо при известном другом init. Неполные данные не считаются исправностью. Уровень пока warning. Предупреждение не является окончательным диагнозом, а отсутствие предупреждений — гарантией здоровья. check только проверяет соединение, diagnose оценивает правила; exit 2 при неполном покрытии/неизвестных правилах. plan создаёт неисполняемые советы и показывает неизвестные правила.
+
+Внешние правила, хранилище сессий, хеширование и корреляция доказательств, временные метки на probe — будущее. Произвольные команды в правилах и планах не принимаются.
