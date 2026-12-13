@@ -98,12 +98,12 @@ fn add(p: &mut Profiles, id: &str, device: Device) -> Result<(), String> {
 }
 
 fn save_report(path: &Path, value: &Value) -> Result<(), String> {
+    let bytes = serde_json::to_vec_pretty(value).map_err(|_| "cannot serialize report")?;
     let mut opts = std::fs::OpenOptions::new();
     opts.write(true).create_new(true);
     #[cfg(unix)]
     { use std::os::unix::fs::OpenOptionsExt; opts.mode(0o600); }
     let mut f = opts.open(path).map_err(|_| "cannot create report (existing files are never overwritten)")?;
-    let bytes = serde_json::to_vec_pretty(value).map_err(|_| "cannot serialize report")?;
     f.write_all(&bytes).and_then(|_| f.write_all(b"\n")).and_then(|_| f.sync_all())
         .map_err(|_| "report write failed; file may be incomplete".into())
 }

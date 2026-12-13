@@ -4,7 +4,7 @@
 
 An open-source system diagnostics and recovery platform designed for Android / Termux as a portable technical workstation.
 
-> Status: v0.1.0-alpha.10 development prototype. Source code is available; builds and real-device tests must be verified before release. Features in the planned section are not all implemented.
+> Status: v0.1.0-rc.1 release candidate (source; not yet released). Source code is available; builds and real-device tests must be verified before release. Features in the planned section are not all implemented.
 
 ## Vision
 
@@ -48,3 +48,5 @@ Alpha.8 adds [single-file data rescue](docs/data-rescue.md) for Linux SSH and An
 See [Recovery Execution](docs/recovery.md) for the first restricted write operation and safety requirements.
 
 Launch the [interactive workstation](docs/workstation.md) with `systemrevive tui` in an interactive terminal.
+
+See [RC acceptance checklist](docs/acceptance.md) and [Termux installation](docs/installation.md). Do not treat this candidate as stable before completing the release gates.

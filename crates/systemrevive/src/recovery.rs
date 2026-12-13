@@ -109,7 +109,10 @@ pub async fn execute(d:&Device,id:&str,package:&str,confirmation:&str,journal:&P
     #[cfg(unix)]
     {
         let parent=journal.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or_else(||Path::new("."));
-        File::open(parent).and_then(|f|f.sync_all()).map_err(|_|"cannot sync journal parent; no action sent")?;
+        if File::open(parent).and_then(|f|f.sync_all()).is_err(){
+            record(&mut log,"aborted_before_dispatch",json!({"reason":"journal parent sync failed"}))?;
+            return Err("cannot sync journal parent; no action sent".into());
+        }
     }
     // Once dispatch begins, cancellation/timeout may leave an unknown target state.
     let result=adb(serial,&["shell","am","force-stop","--user","0",package],seconds).await;

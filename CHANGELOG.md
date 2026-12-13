@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-rc.1 — Foundation Stabilization (unreleased)
+
+- Harden SSH invocation: no local commands, password prompts or automatic host key updates.
+- Reject non-regular/symlink profile files; prevent stale result export after new TUI jobs and improve compact hints.
+- Record aborted recovery intent when journal directory sync fails; serialize reports before creating outputs.
+- Add dedicated unprivileged Termux install/uninstall scripts, srv alias and local acceptance script.
+- Add lock generation/artifact to CI and use locked builds/tests. Committing the generated lockfile is a release gate.
+- Alpha.10 CI passed; real-device acceptance remains pending.
+
 ## 0.1.0-alpha.10 — Interactive Terminal Workstation (unreleased)
 
 - Add Ratatui/Crossterm interactive device selection, connection checks, diagnostics and advisory plans.

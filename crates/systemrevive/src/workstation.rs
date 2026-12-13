@@ -55,6 +55,7 @@ impl App {
         self.start(tokio::spawn(async move{execute(&local).await}));
     }
     fn start(&mut self,job:JoinHandle<JobResult>){
+        self.report=None;self.lines.clear();self.scroll=0;self.show_report=false;
         self.job=Some(job);self.status="Working... Esc cancels".into();
     }
     fn display(&mut self,v:Value,ok:bool){
@@ -139,12 +140,13 @@ fn read_local(path:&Path,journal:bool)->JobResult{
 }
 fn draw(frame:&mut ratatui::Frame,app:&App){
     let area=frame.area();
-    if area.width<28||area.height<10{
+    if area.width<28||area.height<12{
         frame.render_widget(Paragraph::new("Terminal too small. Rotate or enlarge. q: quit"),area);
         return;
     }
+    let hint_height=if area.width<50 {4}else{2};
     let layout=Layout::default().direction(Direction::Vertical)
-        .constraints([Constraint::Length(2),Constraint::Min(3),Constraint::Length(2),Constraint::Length(2)]).split(area);
+        .constraints([Constraint::Length(2),Constraint::Min(3),Constraint::Length(hint_height),Constraint::Length(2)]).split(area);
     frame.render_widget(Paragraph::new(format!("SystemRevive {}\nPortable rescue workstation",env!("CARGO_PKG_VERSION")))
         .style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),layout[0]);
     if let Some((kind,text))=&app.prompt{

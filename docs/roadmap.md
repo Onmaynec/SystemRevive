@@ -26,4 +26,4 @@ Draft milestones; no release published. Scope may change after hardware tests.
 6. Real-device setup and testing on ARM64 Termux, Windows, Linux and authorized Android targets.
 7. CI, security checks and reproducible build instructions.
 
-Release gate: no unsupported hardware claims, no automated repairs, no secrets in reports, no release tag before tests are verified.
+Release gate: no unsupported hardware claims, no automatic repair without explicit approval, sensitive reports kept private, no release tag before tests are verified. The RC acceptance checklist is in [acceptance.md](acceptance.md).

@@ -35,7 +35,8 @@ pub(crate) fn ssh_args(host: &str, user: &str, port: u16, remote: &str) -> Vec<S
     let mut a: Vec<String> = [
         "-F", "/dev/null", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
         "-o", "ConnectTimeout=8", "-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no",
-        "-o", "ForwardX11=no", "-p",
+        "-o", "ForwardX11=no", "-o", "UpdateHostKeys=no", "-o", "PermitLocalCommand=no",
+        "-o", "NumberOfPasswordPrompts=0", "-p",
     ].iter().map(|s| s.to_string()).collect();
     a.extend([port.to_string(), "-l".into(), user.into(), "--".into(), host.into(), remote.into()]);
     a
@@ -127,6 +128,8 @@ mod tests {
         let args = ssh_args("example.org", "admin", 22, "uname -s");
         assert!(args.contains(&"StrictHostKeyChecking=yes".into()));
         assert!(args.contains(&"BatchMode=yes".into()));
+        assert!(args.contains(&"UpdateHostKeys=no".into()));
+        assert!(args.contains(&"PermitLocalCommand=no".into()));
         assert_eq!(args.last().unwrap(), "uname -s");
     }
     #[test]

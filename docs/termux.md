@@ -106,3 +106,7 @@ See [Recovery execution](recovery.md). Manual validation is pending. Do not exec
 ## Alpha.10 interactive workstation
 
 Run `./target/release/systemrevive tui` in Termux. See [keyboard controls](workstation.md). Manual device acceptance remains deferred.
+
+## RC stabilization
+
+See [installation](installation.md) and [acceptance](acceptance.md). Manual tests remain deferred until the owner chooses to run the complete checklist.

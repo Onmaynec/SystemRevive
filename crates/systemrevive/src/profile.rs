@@ -69,7 +69,12 @@ impl Profiles {
 
     pub fn load(path: &Path) -> Result<Self, String> {
         use std::io::Read;
+        let meta = std::fs::symlink_metadata(path).map_err(|_| "cannot open profile file".to_string())?;
+        if !meta.file_type().is_file() { return Err("profile must be a regular file, not a symlink".into()); }
         let file = std::fs::File::open(path).map_err(|_| "cannot open profile file".to_string())?;
+        if !file.metadata().map_err(|_| "cannot inspect profile file")?.is_file() {
+            return Err("profile must be a regular file".into());
+        }
         let mut raw = String::new();
         file.take(262145).read_to_string(&mut raw).map_err(|_| "cannot read profile file".to_string())?;
         if raw.len() > 262144 {
