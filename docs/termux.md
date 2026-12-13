@@ -98,3 +98,7 @@ The built-in rule catalog contains ten advisory warning rules and version 1. Rep
 ## Alpha.8 data rescue
 
 See [Data Rescue](data-rescue.md). Use a new destination directory in the private Termux home and explicit readable file path. Actual Linux/ADB transfers still require real-device acceptance. Do not run the examples against placeholder profiles.
+
+## Alpha.9 recovery
+
+See [Recovery execution](recovery.md). Manual validation is pending. Do not execute against an important app until the preview and mock/real-device acceptance have been reviewed.

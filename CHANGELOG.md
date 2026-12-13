@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.9 — Recovery Execution Engine (unreleased)
+
+- Add read-only preview and explicit confirmation for one allowlisted operation: force-stop a verified third-party Android app for active user 0.
+- Bind confirmation to reported hardware serial, configured ADB serial, device ID, package, version and stopped state; repeat preflight before dispatch.
+- Require a new private JSONL journal with durable approval and dispatch records, and verify reported stopped state afterward.
+- Distinguish verified stopped state, inconclusive verification and unknown execution outcome; never automatically retry or claim fault resolution.
+- Add parser and mock ADB tests for preview, invalid confirmation, existing journal and verified state. Alpha.8 CI passed; actual device testing deferred.
+
 ## 0.1.0-alpha.8 — Data Rescue Foundation (unreleased)
 
 - Add single-file binary rescue from explicitly selected Linux SSH or Android ADB targets into a new private local directory.

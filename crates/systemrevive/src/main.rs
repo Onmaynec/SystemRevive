@@ -5,6 +5,7 @@ mod diagnostics;
 mod engine;
 mod linux;
 mod profile;
+mod recovery;
 mod runner;
 mod windows;
 
@@ -81,6 +82,10 @@ enum Action {
         #[arg(long, default_value_t=64, value_parser=clap::value_parser!(u64).range(1..=1024))] max_mib: u64 },
     /// Verify a completed local backup without connecting to a device.
     BackupVerify { directory: PathBuf },
+    /// Preview a force-stop of a verified third-party Android app (read-only).
+    RecoveryPreview { id: String, package: String },
+    /// Execute a reviewed Android force-stop with explicit confirmation and a new journal.
+    RecoveryApply { id: String, package: String, #[arg(long)] confirm: String, #[arg(long)] journal: PathBuf },
 }
 
 fn add(p: &mut Profiles, id: &str, device: Device) -> Result<(), String> {
@@ -135,6 +140,15 @@ async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
     }
     let profiles = Profiles::load(&cli.config)?;
     match &cli.command {
+        Action::RecoveryPreview { id, package } => {
+            let d=profiles.devices.get(id).ok_or("unknown device ID")?;
+            let preview=recovery::preview(d,id,package,cli.timeout).await?;
+            Ok((json!({"schema_version":1,"preview":preview,"sensitive":true}),true))
+        }
+        Action::RecoveryApply { id, package, confirm, journal } => {
+            let d=profiles.devices.get(id).ok_or("unknown device ID")?;
+            recovery::execute(d,id,package,confirm,journal,cli.timeout).await
+        }
         Action::Backup { id, source, destination, max_mib } => {
             let d=profiles.devices.get(id).ok_or("unknown device ID")?;
             let manifest=data::backup(d,id,source,destination,*max_mib,cli.timeout).await?;
@@ -299,6 +313,13 @@ fn render(v: &Value) {
         println!("Bytes: {}",b["bytes"]);
         println!("SHA-256: {}",clean(b["sha256"].as_str().unwrap_or("?")));
     }
+    if let Some(p)=v["preview"].as_object(){
+        for key in ["operation","device","package","android_user","version_code","risk","rollback","confirmation"]{
+            println!("{}: {}",key,clean(p[key].as_str().map(str::to_owned).unwrap_or_else(||p[key].to_string()).as_str()));
+        }
+        println!("Preview only; no action sent.");
+    }
+    if !v["recovery"].is_null(){println!("Recovery: {}",clean(&v["recovery"].to_string()));}
     for key in ["app", "plan", "capabilities"] {
         if !v[key].is_null() {
             println!("{}: {}", key, clean(&v[key].to_string()));
