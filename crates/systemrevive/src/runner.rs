@@ -93,3 +93,53 @@ mod tests {
         assert_eq!(classify("ssh", b"Connection refused").code, "SR-NETWORK");
     }
 }
+
+
+/// Stream binary stdout to a caller-owned file, with bounded size and stderr.
+/// A successful result still requires remote/local integrity verification.
+pub async fn stream_file(program: &str, args: &[String], seconds: u64, limit: u64, file: std::fs::File) -> Result<(u64, String), RunError> {
+    use sha2::{Digest, Sha256};
+    use tokio::io::AsyncWriteExt;
+    let mut child = Command::new(program).args(args)
+        .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
+        .kill_on_drop(true).spawn().map_err(|e| {
+            if e.kind() == io::ErrorKind::NotFound { err("SR-TOOL-MISSING", "executable not found") }
+            else { err("SR-SPAWN", "cannot start executable") }
+        })?;
+    let mut stdout = child.stdout.take().ok_or_else(|| err("SR-IO", "missing stdout"))?;
+    let stderr = child.stderr.take().ok_or_else(|| err("SR-IO", "missing stderr"))?;
+    let mut target = tokio::fs::File::from_std(file);
+    let transfer = async {
+        let mut hash = Sha256::new();
+        let mut total = 0u64;
+        let mut buf = [0u8; 32768];
+        loop {
+            let n = stdout.read(&mut buf).await?;
+            if n == 0 { break; }
+            total += n as u64;
+            if total > limit {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "file size limit exceeded"));
+            }
+            target.write_all(&buf[..n]).await?;
+            hash.update(&buf[..n]);
+        }
+        target.flush().await?;
+        target.sync_all().await?;
+        Ok::<_, io::Error>((total, format!("{:x}", hash.finalize())))
+    };
+    let result = timeout(Duration::from_secs(seconds), async {
+        tokio::try_join!(transfer, bounded(stderr), child.wait())
+    }).await;
+    match result {
+        Ok(Ok((data, _, status))) if status.success() => Ok(data),
+        Ok(Ok((_, stderr, _))) => Err(classify(program, &stderr)),
+        other => {
+            let _ = child.kill().await;
+            match other {
+                Err(_) => Err(err("SR-TIMEOUT", "file transfer timed out")),
+                Ok(Err(e)) if e.kind() == io::ErrorKind::InvalidData => Err(err("SR-OUTPUT-LIMIT", "file or stderr size limit exceeded")),
+                _ => Err(err("SR-IO", "file transfer I/O failure")),
+            }
+        }
+    }
+}

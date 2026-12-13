@@ -1,5 +1,6 @@
 mod android;
 mod apps;
+mod data;
 mod diagnostics;
 mod engine;
 mod linux;
@@ -75,6 +76,11 @@ enum Action {
     Rules,
     /// Generate a cross-platform advisory from fresh diagnostic evidence.
     Plan { id: String, #[arg(long)] output: Option<PathBuf> },
+    /// Rescue one regular file to a new local backup directory (Linux SSH or Android ADB).
+    Backup { id: String, source: String, destination: PathBuf,
+        #[arg(long, default_value_t=64, value_parser=clap::value_parser!(u64).range(1..=1024))] max_mib: u64 },
+    /// Verify a completed local backup without connecting to a device.
+    BackupVerify { directory: PathBuf },
 }
 
 fn add(p: &mut Profiles, id: &str, device: Device) -> Result<(), String> {
@@ -96,6 +102,10 @@ fn save_report(path: &Path, value: &Value) -> Result<(), String> {
 
 async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
     match &cli.command {
+        Action::BackupVerify { directory } => {
+            let manifest=data::verify(directory).await?;
+            return Ok((json!({"schema_version":1,"backup":manifest,"status":"verified_local_integrity","sensitive":true}),true));
+        }
         Action::Rules => return Ok((json!({"schema_version":1,"rule_set_version":1,"rules":engine::RULES}),true)),
         Action::Doctor => {
             let probes = diagnostics::doctor(cli.timeout).await;
@@ -125,6 +135,11 @@ async fn execute(cli: &Cli) -> Result<(Value, bool), String> {
     }
     let profiles = Profiles::load(&cli.config)?;
     match &cli.command {
+        Action::Backup { id, source, destination, max_mib } => {
+            let d=profiles.devices.get(id).ok_or("unknown device ID")?;
+            let manifest=data::backup(d,id,source,destination,*max_mib,cli.timeout).await?;
+            Ok((json!({"schema_version":1,"backup":manifest,"status":"backup_completed","sensitive":true}),true))
+        }
         Action::Devices => {
             let devices: Vec<_> = profiles.devices.iter().map(|(id, d)| {
                 let transport = match d { Device::Ssh { .. } => "ssh", Device::Adb { .. } => "adb" };
@@ -277,6 +292,12 @@ fn render(v: &Value) {
     }
     if let Some(rules)=v["rules"].as_array() {
         for r in rules { println!("{}: {} {} {} ({})",clean(r["id"].as_str().unwrap_or("?")),clean(r["comparison"].as_str().unwrap_or("?")),r["threshold"],clean(r["unit"].as_str().unwrap_or("?")),clean(r["summary"].as_str().unwrap_or("?"))); }
+    }
+    if let Some(b)=v["backup"].as_object(){
+        println!("Backup: {}",clean(v["status"].as_str().unwrap_or("?")));
+        println!("Source: {}",clean(b["source"].as_str().unwrap_or("?")));
+        println!("Bytes: {}",b["bytes"]);
+        println!("SHA-256: {}",clean(b["sha256"].as_str().unwrap_or("?")));
     }
     for key in ["app", "plan", "capabilities"] {
         if !v[key].is_null() {

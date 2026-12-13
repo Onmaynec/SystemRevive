@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.8 — Data Rescue Foundation (unreleased)
+
+- Add single-file binary rescue from explicitly selected Linux SSH or Android ADB targets into a new private local directory.
+- Stream with bounded memory, per-command timeout and configurable 1–1024 MiB limit (default 64 MiB).
+- Verify remote SHA-256 before and after transfer, streamed checksum and stored payload; write completion manifest only after checks match.
+- Add offline backup-verify and mock SSH integration tests for corruption, source mismatch and no-overwrite behavior.
+- No resume, recursive copies, Windows transfer, metadata preservation or restore yet. Alpha.7 CI passed; manual tests deferred.
+
 ## 0.1.0-alpha.7 — Unified Diagnostic Engine (unreleased)
 
 - Consolidate ten platform rules in a typed, versioned catalog with shared evidence evaluation and warning representation.

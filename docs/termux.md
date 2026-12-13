@@ -94,3 +94,7 @@ systemrevive plan linux --json
 ```
 
 The built-in rule catalog contains ten advisory warning rules and version 1. Reports add assessment, platform, coverage, rule outcomes and verdict; existing findings and probes are retained. A check evaluates connection evidence only. A diagnostic tracks expected probes, including those not run after connection failure. Rules distinguish triggered, not_triggered, unknown, not_applicable, not_requested. Missing or malformed rule evidence is unknown, not a pass; exit 2 denotes incomplete diagnostic evidence. Non-systemd Linux skips the failed-unit rule; unknown init leaves it conditional/unknown. Coverage is limited to implemented collectors; it does not mean every possible system fault was checked. Plan is always non-executable, no target state is changed. Only built-in rules are supported, not external rule packs. Rule evaluation uses existing parsers and does not verify authenticity beyond transport guarantees.
+
+## Alpha.8 data rescue
+
+See [Data Rescue](data-rescue.md). Use a new destination directory in the private Termux home and explicit readable file path. Actual Linux/ADB transfers still require real-device acceptance. Do not run the examples against placeholder profiles.
